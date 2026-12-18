@@ -1,6 +1,6 @@
 {
   "appId": "com.mosque.lessons.archive",
-  "appName": "أرشيف دروس حلقو همّة",
+  "appName": "أرشيف دروس حلقة همّة",
   "webDir": "dist/apk",
   "android": {
     "allowMixedContent": false
