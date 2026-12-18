@@ -48,6 +48,10 @@
         .cursor-grab { cursor: grab; }
         .cursor-grabbing { cursor: grabbing; }
         .cursor-pointer-node { cursor: pointer; }
+        html:not(.is-mobile-device) .graph-glass {
+            -webkit-backdrop-filter: blur(8px);
+            backdrop-filter: blur(8px);
+        }
 
         /* Toast Animation */
         @keyframes slideUpFade {
@@ -345,7 +349,7 @@
 
             <!-- Top-Right Floating Graph Toolbar -->
             <div class="absolute top-4 right-4 flex flex-wrap items-center gap-2 z-10 max-w-[calc(100%-2rem)]">
-                <div class="bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-stone-200 dark:border-slate-800 rounded-xl p-1 shadow-md flex items-center gap-1">
+                <div class="bg-white/95 dark:bg-slate-900/95 graph-glass border border-stone-200 dark:border-slate-800 rounded-xl p-1 shadow-md flex items-center gap-1">
                     <button id="physicsOnBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
                         فيزياء مرنة
                     </button>
@@ -354,7 +358,7 @@
                     </button>
                 </div>
 
-                <div class="bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-stone-200 dark:border-slate-800 rounded-xl p-1 shadow-md flex items-center gap-1">
+                <div class="bg-white/95 dark:bg-slate-900/95 graph-glass border border-stone-200 dark:border-slate-800 rounded-xl p-1 shadow-md flex items-center gap-1">
                     <button id="zoomInBtn" title="تكبير" class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                     </button>
@@ -374,7 +378,7 @@
             </div>
 
             <!-- Bottom-Left Floating Color Legend (ONLY 4 Lesson Progress States) -->
-            <div class="absolute bottom-4 left-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-stone-200 dark:border-slate-800 rounded-2xl p-3 shadow-lg z-10 max-w-[calc(100%-2rem)]">
+            <div class="absolute bottom-4 left-4 bg-white/95 dark:bg-slate-900/95 graph-glass border border-stone-200 dark:border-slate-800 rounded-2xl p-3 shadow-lg z-10 max-w-[calc(100%-2rem)]">
                 <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center justify-between gap-4">
                     <span>دليل الألوان</span>
                     <button id="graphClearFilterBtn" class="hidden text-emerald-700 dark:text-emerald-400 hover:underline">عرض الكل</button>
@@ -1286,27 +1290,74 @@
            ========================================================================= */
         const graphEngine = (() => {
             const canvas = document.getElementById('graphCanvas');
-            const ctx = canvas.getContext('2d');
             const tooltip = document.getElementById('graphTooltip');
+
+            const isMobileDevice =
+                APP_CONFIG.target === 'apk' ||
+                /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ||
+                (window.matchMedia && window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(hover: hover)').matches);
+            if (isMobileDevice) {
+                document.documentElement.classList.add('is-mobile-device');
+            }
+
+            const ctx = isMobileDevice ? canvas.getContext('2d', { alpha: false }) : canvas.getContext('2d');
+
+            const TOPIC_FONT = '700 14px "IBM Plex Sans Arabic", sans-serif';
+            const LESSON_FONT = '500 12px "IBM Plex Sans Arabic", sans-serif';
+
+            function getTargetDpr() {
+                const raw = window.devicePixelRatio || 1;
+                return isMobileDevice ? Math.min(raw, 2) : raw;
+            }
 
             let width = 800;
             let height = 600;
-            let dpr = window.devicePixelRatio || 1;
+            let dpr = getTargetDpr();
             let nodes = [];
+            let topicNodes = [];
+            let lessonNodes = [];
             let edges = [];
             let physicsEnabled = true;
+            let physicsSleeping = false;
+            let needsDraw = true;
+            let rafId = null;
 
             let camX = 0;
             let camY = 0;
             let zoom = 1;
             let camAnim = null;
 
+            // Pointer & multi-touch pinch state
+            const activePointers = new Map();
+            let primaryPointerId = null;
             let draggingNode = null;
             let isPanning = false;
+            let isPinching = false;
+            let wasPinching = false;
+            let lastPinchDist = 0;
+            let lastPinchCenter = null;
             let lastPointerPos = { x: 0, y: 0 };
             let pointerMovedDist = 0;
             let hoveredNode = null;
             let highlightedNodeId = null;
+
+            function scheduleMobileLoop() {
+                if (!isMobileDevice || rafId !== null || state.viewMode !== 'graph') return;
+                rafId = requestAnimationFrame(loop);
+            }
+
+            function markDirty() {
+                if (!isMobileDevice) return;
+                needsDraw = true;
+                scheduleMobileLoop();
+            }
+
+            function wakePhysics() {
+                if (!isMobileDevice) return;
+                physicsSleeping = false;
+                needsDraw = true;
+                scheduleMobileLoop();
+            }
 
             function animateCameraTo(targetX, targetY, targetZoom, duration = 300) {
                 if (duration <= 0) {
@@ -1314,6 +1365,7 @@
                     camX = targetX;
                     camY = targetY;
                     zoom = targetZoom;
+                    markDirty();
                     return;
                 }
                 camAnim = {
@@ -1326,6 +1378,7 @@
                     startTime: performance.now(),
                     duration,
                 };
+                markDirty();
             }
 
             function stepCameraAnimation() {
@@ -1337,12 +1390,32 @@
                 camX = camAnim.startX + (camAnim.targetX - camAnim.startX) * ease;
                 camY = camAnim.startY + (camAnim.targetY - camAnim.startY) * ease;
                 zoom = camAnim.startZoom + (camAnim.targetZoom - camAnim.startZoom) * ease;
+                if (isMobileDevice) needsDraw = true;
 
                 if (t >= 1) camAnim = null;
             }
 
+            function measureAllLabels() {
+                ctx.font = TOPIC_FONT;
+                for (let i = 0; i < topicNodes.length; i++) {
+                    const n = topicNodes[i];
+                    const pillW = Math.max(96, Math.min(200, ctx.measureText(n.displayLabel).width + 36));
+                    n.width = pillW;
+                    n.radius = Math.max(pillW, n.height) / 2;
+                }
+                if (isMobileDevice) {
+                    ctx.font = LESSON_FONT;
+                    for (let i = 0; i < lessonNodes.length; i++) {
+                        const n = lessonNodes[i];
+                        n.labelPillW = ctx.measureText(n.displayLabel).width + 14;
+                    }
+                }
+            }
+
             function buildGraphFromLibrary() {
                 nodes = [];
+                topicNodes = [];
+                lessonNodes = [];
                 edges = [];
                 highlightedNodeId = null;
 
@@ -1353,8 +1426,6 @@
                 const spacingX = 275;
                 const spacingY = 235;
 
-                ctx.font = '700 14px "IBM Plex Sans Arabic", sans-serif';
-
                 topics.forEach((topic, tIdx) => {
                     const col = tIdx % cols;
                     const row = Math.floor(tIdx / cols);
@@ -1362,7 +1433,6 @@
                     const ty = (row - (rows - 1) / 2) * spacingY;
 
                     const labelText = topic.title.length > 24 ? topic.title.slice(0, 22) + '…' : topic.title;
-                    const pillW = Math.max(96, Math.min(200, ctx.measureText(labelText).width + 36));
                     const pillH = 44;
 
                     const topicNode = {
@@ -1376,11 +1446,12 @@
                         y: ty,
                         vx: 0,
                         vy: 0,
-                        width: pillW,
+                        width: 120,
                         height: pillH,
-                        radius: Math.max(pillW, pillH) / 2,
+                        radius: 60,
                     };
                     nodes.push(topicNode);
+                    topicNodes.push(topicNode);
 
                     const lCount = topic.lessons.length;
                     topic.lessons.forEach((lesson, lIdx) => {
@@ -1388,6 +1459,7 @@
                         const dist = 96;
                         const lx = tx + Math.cos(angle) * dist;
                         const ly = ty + Math.sin(angle) * dist;
+                        const lessonLabel = lesson.title.length > 26 ? lesson.title.slice(0, 24) + '…' : lesson.title;
 
                         const lessonNode = {
                             id: `lesson:${lesson.id}`,
@@ -1396,6 +1468,9 @@
                             topicTitle: topic.title,
                             type: 'lesson',
                             label: lesson.title,
+                            displayLabel: lessonLabel,
+                            labelPillW: 80,
+                            labelPillH: 22,
                             x: lx,
                             y: ly,
                             vx: 0,
@@ -1403,10 +1478,13 @@
                             radius: 21,
                         };
                         nodes.push(lessonNode);
+                        lessonNodes.push(lessonNode);
                         edges.push({ source: topicNode, target: lessonNode, length: 96 });
                     });
                 });
 
+                measureAllLabels();
+                wakePhysics();
                 fitToScreen(false);
             }
 
@@ -1421,7 +1499,8 @@
                 }
 
                 let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-                for (const n of nodes) {
+                for (let i = 0; i < nodes.length; i++) {
+                    const n = nodes[i];
                     const halfW = n.type === 'topic' ? n.width / 2 : n.radius;
                     const halfH = n.type === 'topic' ? n.height / 2 : n.radius;
                     minX = Math.min(minX, n.x - halfW - 48);
@@ -1449,14 +1528,14 @@
             }
 
             function focusLesson(lessonId) {
-                const node = nodes.find(n => n.type === 'lesson' && n.lessonId === lessonId);
+                const node = lessonNodes.find(n => n.lessonId === lessonId);
                 if (!node) return;
                 highlightedNodeId = node.id;
                 animateCameraTo(-node.x, -node.y, Math.min(1.0, Math.max(zoom, 0.9)), 300);
             }
 
             function focusTopic(topicId) {
-                const node = nodes.find(n => n.type === 'topic' && n.topicId === topicId);
+                const node = topicNodes.find(n => n.topicId === topicId);
                 if (!node) return;
                 highlightedNodeId = node.id;
                 animateCameraTo(-node.x, -node.y, Math.min(1.0, Math.max(zoom, 0.9)), 300);
@@ -1467,10 +1546,11 @@
                 if (rect.width === 0 || rect.height === 0) return;
                 width = rect.width;
                 height = rect.height;
-                dpr = window.devicePixelRatio || 1;
+                dpr = getTargetDpr();
                 canvas.width = Math.round(width * dpr);
                 canvas.height = Math.round(height * dpr);
                 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                markDirty();
             }
 
             function screenToWorld(sx, sy) {
@@ -1481,18 +1561,20 @@
             }
 
             function findNodeAt(wx, wy) {
+                const pad = isMobileDevice ? 8 : 6;
                 for (let i = nodes.length - 1; i >= 0; i--) {
                     const n = nodes[i];
                     if (n.type === 'topic') {
-                        const hw = n.width / 2 + 6;
-                        const hh = n.height / 2 + 6;
+                        const hw = n.width / 2 + pad;
+                        const hh = n.height / 2 + pad;
                         if (wx >= n.x - hw && wx <= n.x + hw && wy >= n.y - hh && wy <= n.y + hh) {
                             return n;
                         }
                     } else {
                         const dx = wx - n.x;
                         const dy = wy - n.y;
-                        if (dx * dx + dy * dy <= (n.radius + 6) * (n.radius + 6)) {
+                        const hitR = n.radius + pad;
+                        if (dx * dx + dy * dy <= hitR * hitR) {
                             return n;
                         }
                     }
@@ -1501,17 +1583,18 @@
             }
 
             function stepPhysics() {
-                if (!physicsEnabled) return;
+                if (!physicsEnabled || (isMobileDevice && physicsSleeping)) return;
 
                 const repulsionSameCluster = 3200;
                 const repulsionDiffCluster = 5000;
                 const springK = 0.036;
                 const damping = 0.84;
                 const centerGravity = 0.005;
+                const nCount = nodes.length;
 
-                for (let i = 0; i < nodes.length; i++) {
-                    for (let j = i + 1; j < nodes.length; j++) {
-                        const a = nodes[i];
+                for (let i = 0; i < nCount; i++) {
+                    const a = nodes[i];
+                    for (let j = i + 1; j < nCount; j++) {
                         const b = nodes[j];
                         let dx = b.x - a.x;
                         let dy = b.y - a.y;
@@ -1521,52 +1604,65 @@
                             dy = (Math.random() - 0.5) * 2;
                             distSq = dx * dx + dy * dy;
                         }
-                        const dist = Math.sqrt(distSq);
+                        const invDist = 1 / Math.sqrt(distSq);
                         const rep = (a.topicId === b.topicId) ? repulsionSameCluster : repulsionDiffCluster;
-                        const force = rep / distSq;
-                        const fx = (dx / dist) * force;
-                        const fy = (dy / dist) * force;
+                        const force = (rep / distSq) * invDist;
+                        const fx = dx * force;
+                        const fy = dy * force;
 
                         if (a !== draggingNode) { a.vx -= fx; a.vy -= fy; }
                         if (b !== draggingNode) { b.vx += fx; b.vy += fy; }
                     }
                 }
 
-                for (const edge of edges) {
+                for (let i = 0; i < edges.length; i++) {
+                    const edge = edges[i];
                     const a = edge.source;
                     const b = edge.target;
                     const dx = b.x - a.x;
                     const dy = b.y - a.y;
                     const dist = Math.sqrt(dx * dx + dy * dy) || 1;
-                    const diff = dist - edge.length;
-                    const fx = (dx / dist) * diff * springK;
-                    const fy = (dy / dist) * diff * springK;
+                    const factor = ((dist - edge.length) * springK) / dist;
+                    const fx = dx * factor;
+                    const fy = dy * factor;
 
                     if (a !== draggingNode) { a.vx += fx; a.vy += fy; }
                     if (b !== draggingNode) { b.vx -= fx; b.vy -= fy; }
                 }
 
-                for (const n of nodes) {
+                let maxSpeedSq = 0;
+                for (let i = 0; i < nCount; i++) {
+                    const n = nodes[i];
                     if (n === draggingNode) {
                         n.vx = 0;
                         n.vy = 0;
                         continue;
                     }
                     const pull = n.type === 'topic' ? centerGravity * 1.25 : centerGravity * 0.7;
-                    n.vx -= n.x * pull;
-                    n.vy -= n.y * pull;
+                    n.vx = (n.vx - n.x * pull) * damping;
+                    n.vy = (n.vy - n.y * pull) * damping;
 
-                    n.vx *= damping;
-                    n.vy *= damping;
-
-                    const speed = Math.sqrt(n.vx * n.vx + n.vy * n.vy);
-                    if (speed > 24) {
-                        n.vx = (n.vx / speed) * 24;
-                        n.vy = (n.vy / speed) * 24;
+                    const speedSq = n.vx * n.vx + n.vy * n.vy;
+                    if (speedSq > 576) {
+                        const scale = 24 / Math.sqrt(speedSq);
+                        n.vx *= scale;
+                        n.vy *= scale;
                     }
+                    if (speedSq > maxSpeedSq) maxSpeedSq = speedSq;
 
                     n.x += n.vx;
                     n.y += n.vy;
+                }
+
+                if (isMobileDevice) {
+                    needsDraw = true;
+                    if (!draggingNode && maxSpeedSq < 0.0025) {
+                        for (let i = 0; i < nCount; i++) {
+                            nodes[i].vx = 0;
+                            nodes[i].vy = 0;
+                        }
+                        physicsSleeping = true;
+                    }
                 }
             }
 
@@ -1600,7 +1696,8 @@
                 return 2 * (w - 2 * cr) + 2 * (h - 2 * cr) + 2 * Math.PI * cr;
             }
 
-            function draw() {
+            // Original desktop renderer — untouched look and smooth continuous frame pacing
+            function drawDesktop() {
                 if (state.viewMode !== 'graph') return;
                 const isDark = document.documentElement.classList.contains('dark');
 
@@ -1697,7 +1794,7 @@
                             ctx.setLineDash([]);
                         }
 
-                        ctx.font = '700 14px "IBM Plex Sans Arabic", sans-serif';
+                        ctx.font = TOPIC_FONT;
                         ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
@@ -1717,7 +1814,7 @@
                         ctx.shadowOffsetY = 0;
 
                         const labelText = n.label.length > 26 ? n.label.slice(0, 24) + '…' : n.label;
-                        ctx.font = '500 12px "IBM Plex Sans Arabic", sans-serif';
+                        ctx.font = LESSON_FONT;
                         const textW = ctx.measureText(labelText).width;
                         const pillW = textW + 14;
                         const pillH = 22;
@@ -1743,8 +1840,182 @@
                 ctx.restore();
             }
 
+            // Optimized Android/mobile renderer (batched grid/edges, cached text, zero shadowBlur, frustum culling)
+            function drawMobile() {
+                if (state.viewMode !== 'graph') return;
+                const isDark = document.documentElement.classList.contains('dark');
+
+                ctx.fillStyle = isDark ? '#020617' : '#f4f5f2';
+                ctx.fillRect(0, 0, width, height);
+
+                let gridSize = 36 * zoom;
+                while (gridSize < 24) gridSize *= 2;
+                const offsetX = ((width * 0.5 + camX * zoom) % gridSize + gridSize) % gridSize;
+                const offsetY = ((height * 0.5 + camY * zoom) % gridSize + gridSize) % gridSize;
+                ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(100, 116, 139, 0.16)';
+                ctx.beginPath();
+                for (let gx = offsetX; gx < width; gx += gridSize) {
+                    for (let gy = offsetY; gy < height; gy += gridSize) {
+                        ctx.rect(gx - 1, gy - 1, 2.2, 2.2);
+                    }
+                }
+                ctx.fill();
+
+                ctx.save();
+                ctx.translate(width * 0.5, height * 0.5);
+                ctx.scale(zoom, zoom);
+                ctx.translate(camX, camY);
+
+                const halfViewW = (width * 0.5) / zoom + 140;
+                const halfViewH = (height * 0.5) / zoom + 100;
+                const viewMinX = -camX - halfViewW;
+                const viewMaxX = -camX + halfViewW;
+                const viewMinY = -camY - halfViewH;
+                const viewMaxY = -camY + halfViewH;
+
+                const accentEdges = [];
+                ctx.beginPath();
+                ctx.lineWidth = 2;
+                ctx.strokeStyle = isDark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(100, 116, 139, 0.34)';
+                for (let i = 0; i < edges.length; i++) {
+                    const edge = edges[i];
+                    const a = edge.source;
+                    const b = edge.target;
+                    const isHoverConnected = hoveredNode && (a === hoveredNode || b === hoveredNode);
+                    const isHighlightConnected = highlightedNodeId && (a.id === highlightedNodeId || b.id === highlightedNodeId);
+                    if (isHoverConnected || isHighlightConnected) {
+                        accentEdges.push({ edge, isHoverConnected });
+                    } else {
+                        ctx.moveTo(a.x, a.y);
+                        ctx.lineTo(b.x, b.y);
+                    }
+                }
+                ctx.stroke();
+
+                if (accentEdges.length > 0) {
+                    ctx.lineWidth = 3;
+                    for (let i = 0; i < accentEdges.length; i++) {
+                        const { edge, isHoverConnected } = accentEdges[i];
+                        ctx.beginPath();
+                        ctx.moveTo(edge.source.x, edge.source.y);
+                        ctx.lineTo(edge.target.x, edge.target.y);
+                        ctx.strokeStyle = isHoverConnected
+                            ? (isDark ? '#6366f1' : '#334155')
+                            : (isDark ? '#38bdf8' : '#0f766e');
+                        ctx.stroke();
+                    }
+                }
+
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                const shadowFill = isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(15, 23, 42, 0.08)';
+
+                // PASS 1: Topic nodes
+                ctx.font = TOPIC_FONT;
+                const topicFill = isDark ? '#1e293b' : '#ffffff';
+                const topicStrokeNormal = isDark ? '#475569' : '#94a3b8';
+                const topicStrokeActive = isDark ? '#94a3b8' : '#334155';
+                const topicTextColor = isDark ? '#f8fafc' : '#0f172a';
+
+                for (let i = 0; i < topicNodes.length; i++) {
+                    const n = topicNodes[i];
+                    if (n.x < viewMinX || n.x > viewMaxX || n.y < viewMinY || n.y > viewMaxY) continue;
+
+                    const isHovered = hoveredNode === n;
+                    const isHighlighted = highlightedNodeId === n.id;
+                    const w = n.width + (isHovered ? 4 : 0);
+                    const h = n.height + (isHovered ? 2 : 0);
+                    const left = n.x - w * 0.5;
+                    const top = n.y - h * 0.5;
+                    const stats = n.topicRef ? getTopicStats(n.topicRef) : { total: 0, completed: 0 };
+                    const ratio = stats.total > 0 ? Math.min(1, stats.completed / stats.total) : 0;
+
+                    roundRect(ctx, left, top + 3, w, h, 14);
+                    ctx.fillStyle = shadowFill;
+                    ctx.fill();
+
+                    const perimeter = roundRectFromTop(ctx, left, top, w, h, 14);
+                    ctx.fillStyle = topicFill;
+                    ctx.fill();
+                    ctx.lineWidth = (isHovered || isHighlighted) ? 2.5 : 2;
+                    ctx.strokeStyle = (isHovered || isHighlighted) ? topicStrokeActive : topicStrokeNormal;
+                    ctx.stroke();
+
+                    if (ratio > 0) {
+                        roundRectFromTop(ctx, left, top, w, h, 14);
+                        ctx.lineWidth = (isHovered || isHighlighted) ? 3.2 : 2.8;
+                        ctx.strokeStyle = '#10b981';
+                        ctx.lineCap = 'round';
+                        if (ratio < 1) {
+                            ctx.setLineDash([perimeter * ratio, perimeter + 10]);
+                            ctx.lineDashOffset = 0;
+                        }
+                        ctx.stroke();
+                        if (ratio < 1) ctx.setLineDash([]);
+                    }
+
+                    ctx.fillStyle = topicTextColor;
+                    ctx.fillText(n.displayLabel, n.x, n.y + 0.5);
+                }
+
+                // PASS 2: Lesson nodes
+                ctx.font = LESSON_FONT;
+                const lessonStrokeNormal = isDark ? '#0f172a' : '#ffffff';
+                const pillFill = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+                const pillStroke = isDark ? 'rgba(51, 65, 85, 0.85)' : 'rgba(214, 211, 209, 0.95)';
+                const pillTextColor = isDark ? '#f1f5f9' : '#1e293b';
+                const filter = state.graphStatusFilter;
+
+                for (let i = 0; i < lessonNodes.length; i++) {
+                    const n = lessonNodes[i];
+                    if (n.x < viewMinX || n.x > viewMaxX || n.y < viewMinY || n.y > viewMaxY) continue;
+
+                    const isHovered = hoveredNode === n;
+                    const isHighlighted = highlightedNodeId === n.id;
+                    const statusKey = getLessonStatus(n.lessonId);
+                    const meta = STATUS_META[statusKey];
+                    const dimmed = filter !== 'all' && statusKey !== filter;
+
+                    if (dimmed) ctx.globalAlpha = 0.2;
+
+                    const r = n.radius + (isHovered ? 2.5 : 0);
+
+                    ctx.beginPath();
+                    ctx.arc(n.x, n.y + 3, r, 0, Math.PI * 2);
+                    ctx.fillStyle = shadowFill;
+                    ctx.fill();
+
+                    ctx.beginPath();
+                    ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+                    ctx.fillStyle = meta.color;
+                    ctx.fill();
+                    ctx.lineWidth = (isHovered || isHighlighted) ? 3.5 : 2.5;
+                    ctx.strokeStyle = isHighlighted ? '#0f172a' : lessonStrokeNormal;
+                    ctx.stroke();
+
+                    const pillW = n.labelPillW;
+                    const pillH = n.labelPillH;
+                    const pillX = n.x - pillW * 0.5;
+                    const pillY = n.y + n.radius + 9;
+
+                    ctx.fillStyle = pillFill;
+                    roundRect(ctx, pillX, pillY, pillW, pillH, 6);
+                    ctx.fill();
+                    ctx.lineWidth = 1;
+                    ctx.strokeStyle = pillStroke;
+                    ctx.stroke();
+
+                    ctx.fillStyle = pillTextColor;
+                    ctx.fillText(n.displayLabel, n.x, pillY + pillH * 0.5 + 0.5);
+
+                    if (dimmed) ctx.globalAlpha = 1;
+                }
+
+                ctx.restore();
+            }
+
             function updateTooltip(node, clientX, clientY) {
-                if (!node || draggingNode) {
+                if (!node || draggingNode || isPinching) {
                     tooltip.classList.add('hidden');
                     return;
                 }
@@ -1783,70 +2054,186 @@
                 return { x: e.clientX - rect.left, y: e.clientY - rect.top };
             }
 
+            function getPinchMetrics() {
+                const pts = Array.from(activePointers.values());
+                if (pts.length < 2) return null;
+                const p1 = pts[0];
+                const p2 = pts[1];
+                return {
+                    center: { x: (p1.x + p2.x) * 0.5, y: (p1.y + p2.y) * 0.5 },
+                    dist: Math.hypot(p2.x - p1.x, p2.y - p1.y),
+                };
+            }
+
             canvas.addEventListener('pointerdown', e => {
                 camAnim = null;
-                canvas.setPointerCapture(e.pointerId);
+                try { canvas.setPointerCapture(e.pointerId); } catch {}
                 const pos = getPointerPos(e);
-                lastPointerPos = pos;
-                pointerMovedDist = 0;
+                activePointers.set(e.pointerId, pos);
 
-                const world = screenToWorld(pos.x, pos.y);
-                const hit = findNodeAt(world.x, world.y);
+                if (activePointers.size === 1) {
+                    primaryPointerId = e.pointerId;
+                    lastPointerPos = pos;
+                    pointerMovedDist = 0;
+                    wasPinching = false;
 
-                if (hit) {
-                    draggingNode = hit;
+                    const world = screenToWorld(pos.x, pos.y);
+                    const hit = findNodeAt(world.x, world.y);
+
+                    if (hit) {
+                        draggingNode = hit;
+                        tooltip.classList.add('hidden');
+                        canvas.className = 'cursor-grabbing';
+                        if (physicsEnabled) wakePhysics();
+                    } else {
+                        isPanning = true;
+                        canvas.className = 'cursor-grabbing';
+                    }
+                    markDirty();
+                } else if (activePointers.size >= 2) {
+                    isPinching = true;
+                    wasPinching = true;
+                    draggingNode = null;
+                    isPanning = false;
+                    hoveredNode = null;
                     tooltip.classList.add('hidden');
-                    canvas.className = 'cursor-grabbing';
-                } else {
-                    isPanning = true;
-                    canvas.className = 'cursor-grabbing';
+                    const m = getPinchMetrics();
+                    if (m) {
+                        lastPinchCenter = m.center;
+                        lastPinchDist = m.dist;
+                    }
+                    markDirty();
                 }
             });
 
             canvas.addEventListener('pointermove', e => {
                 const pos = getPointerPos(e);
-                const dx = pos.x - lastPointerPos.x;
-                const dy = pos.y - lastPointerPos.y;
-                pointerMovedDist += Math.hypot(dx, dy);
-                lastPointerPos = pos;
+                if (activePointers.has(e.pointerId)) {
+                    activePointers.set(e.pointerId, pos);
+                }
 
-                if (draggingNode) {
+                if (isPinching && activePointers.size >= 2) {
+                    const m = getPinchMetrics();
+                    if (m && lastPinchCenter && lastPinchDist > 8 && m.dist > 8) {
+                        const worldBefore = screenToWorld(lastPinchCenter.x, lastPinchCenter.y);
+                        zoom = Math.max(0.25, Math.min(2.5, zoom * (m.dist / lastPinchDist)));
+                        camX = (m.center.x - width * 0.5) / zoom - worldBefore.x;
+                        camY = (m.center.y - height * 0.5) / zoom - worldBefore.y;
+                        markDirty();
+                    }
+                    if (m) {
+                        lastPinchCenter = m.center;
+                        lastPinchDist = m.dist;
+                    }
+                    return;
+                }
+
+                if (e.pointerId === primaryPointerId && (draggingNode || isPanning)) {
+                    const dx = pos.x - lastPointerPos.x;
+                    const dy = pos.y - lastPointerPos.y;
+                    pointerMovedDist += Math.hypot(dx, dy);
+                    lastPointerPos = pos;
+
+                    if (draggingNode) {
+                        const world = screenToWorld(pos.x, pos.y);
+                        draggingNode.x = world.x;
+                        draggingNode.y = world.y;
+                        draggingNode.vx = 0;
+                        draggingNode.vy = 0;
+                        if (physicsEnabled) wakePhysics();
+                        else markDirty();
+                    } else if (isPanning) {
+                        camX += dx / zoom;
+                        camY += dy / zoom;
+                        markDirty();
+                    }
+                    return;
+                }
+
+                if (activePointers.size === 0 && e.pointerType !== 'touch') {
                     const world = screenToWorld(pos.x, pos.y);
-                    draggingNode.x = world.x;
-                    draggingNode.y = world.y;
-                    draggingNode.vx = 0;
-                    draggingNode.vy = 0;
-                } else if (isPanning) {
-                    camX += dx / zoom;
-                    camY += dy / zoom;
-                } else {
-                    const world = screenToWorld(pos.x, pos.y);
-                    hoveredNode = findNodeAt(world.x, world.y);
-                    canvas.className = hoveredNode ? 'cursor-pointer-node' : 'cursor-grab';
+                    const nextHover = findNodeAt(world.x, world.y);
+                    if (nextHover !== hoveredNode) {
+                        hoveredNode = nextHover;
+                        canvas.className = hoveredNode ? 'cursor-pointer-node' : 'cursor-grab';
+                        markDirty();
+                    }
                     updateTooltip(hoveredNode, e.clientX, e.clientY);
                 }
             });
 
-            canvas.addEventListener('pointerleave', () => {
-                hoveredNode = null;
-                tooltip.classList.add('hidden');
+            function handlePointerEnd(e) {
+                activePointers.delete(e.pointerId);
+                try {
+                    if (canvas.hasPointerCapture(e.pointerId)) {
+                        canvas.releasePointerCapture(e.pointerId);
+                    }
+                } catch {}
+
+                if (isPinching) {
+                    if (activePointers.size < 2) {
+                        isPinching = false;
+                        lastPinchDist = 0;
+                        lastPinchCenter = null;
+                        if (activePointers.size === 1) {
+                            const [remId, remPos] = activePointers.entries().next().value;
+                            primaryPointerId = remId;
+                            lastPointerPos = remPos;
+                            isPanning = true;
+                            draggingNode = null;
+                        } else {
+                            isPanning = false;
+                            primaryPointerId = null;
+                            wasPinching = false;
+                            canvas.className = hoveredNode ? 'cursor-pointer-node' : 'cursor-grab';
+                        }
+                    } else {
+                        const m = getPinchMetrics();
+                        if (m) {
+                            lastPinchCenter = m.center;
+                            lastPinchDist = m.dist;
+                        }
+                    }
+                    markDirty();
+                    return;
+                }
+
+                if (e.pointerId === primaryPointerId) {
+                    const clickThreshold = isMobileDevice ? 8 : 6;
+                    const wasClick = e.type === 'pointerup' && !wasPinching && pointerMovedDist < clickThreshold;
+                    const clickedNode = draggingNode;
+
+                    draggingNode = null;
+                    isPanning = false;
+                    primaryPointerId = null;
+                    wasPinching = false;
+                    canvas.className = hoveredNode ? 'cursor-pointer-node' : 'cursor-grab';
+
+                    if (wasClick && clickedNode) {
+                        tooltip.classList.add('hidden');
+                        if (clickedNode.type === 'lesson') {
+                            openLessonPage(clickedNode.lessonId);
+                        } else if (clickedNode.type === 'topic') {
+                            openTopicPage(clickedNode.topicId);
+                        }
+                    }
+                    markDirty();
+                }
+            }
+
+            canvas.addEventListener('pointerup', handlePointerEnd);
+            canvas.addEventListener('pointercancel', handlePointerEnd);
+            canvas.addEventListener('lostpointercapture', e => {
+                if (activePointers.has(e.pointerId)) {
+                    handlePointerEnd(e);
+                }
             });
 
-            canvas.addEventListener('pointerup', () => {
-                const wasClick = pointerMovedDist < 6;
-                const clickedNode = draggingNode;
-
-                draggingNode = null;
-                isPanning = false;
-                canvas.className = hoveredNode ? 'cursor-pointer-node' : 'cursor-grab';
-
-                if (wasClick && clickedNode) {
+            canvas.addEventListener('pointerleave', () => {
+                if (activePointers.size === 0) {
+                    hoveredNode = null;
                     tooltip.classList.add('hidden');
-                    if (clickedNode.type === 'lesson') {
-                        openLessonPage(clickedNode.lessonId);
-                    } else if (clickedNode.type === 'topic') {
-                        openTopicPage(clickedNode.topicId);
-                    }
+                    markDirty();
                 }
             });
 
@@ -1860,6 +2247,7 @@
                 const after = screenToWorld(pos.x, pos.y);
                 camX += (after.x - before.x);
                 camY += (after.y - before.y);
+                markDirty();
             }, { passive: false });
 
             function setPhysics(enabled) {
@@ -1869,9 +2257,11 @@
                 if (enabled) {
                     onBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-emerald-700 text-white shadow-sm';
                     offBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800';
+                    wakePhysics();
                 } else {
                     offBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-emerald-700 text-white shadow-sm';
                     onBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800';
+                    markDirty();
                 }
             }
 
@@ -1894,18 +2284,37 @@
                     btn.addEventListener('click', () => {
                         state.graphStatusFilter = state.graphStatusFilter === key ? 'all' : key;
                         renderLegend();
+                        markDirty();
                     });
                     container.appendChild(btn);
                 });
             }
 
             function loop() {
-                if (state.viewMode === 'graph') {
-                    stepCameraAnimation();
-                    stepPhysics();
-                    draw();
+                if (!isMobileDevice) {
+                    if (state.viewMode === 'graph') {
+                        stepCameraAnimation();
+                        stepPhysics();
+                        drawDesktop();
+                    }
+                    requestAnimationFrame(loop);
+                    return;
                 }
-                requestAnimationFrame(loop);
+
+                rafId = null;
+                if (state.viewMode !== 'graph') return;
+
+                if (camAnim) stepCameraAnimation();
+                if (physicsEnabled && !physicsSleeping) stepPhysics();
+
+                if (needsDraw) {
+                    needsDraw = false;
+                    drawMobile();
+                }
+
+                if (camAnim || (physicsEnabled && !physicsSleeping) || needsDraw || activePointers.size > 0) {
+                    scheduleMobileLoop();
+                }
             }
 
             document.getElementById('physicsOnBtn').addEventListener('click', () => setPhysics(true));
@@ -1925,9 +2334,19 @@
             document.getElementById('graphClearFilterBtn').addEventListener('click', () => {
                 state.graphStatusFilter = 'all';
                 renderLegend();
+                markDirty();
             });
 
             window.addEventListener('resize', resize);
+
+            if (document.fonts && document.fonts.ready) {
+                document.fonts.ready.then(() => {
+                    if (nodes.length > 0) {
+                        measureAllLabels();
+                        markDirty();
+                    }
+                });
+            }
 
             return {
                 init() {
@@ -1935,13 +2354,18 @@
                     renderLegend();
                     resize();
                     buildGraphFromLibrary();
-                    requestAnimationFrame(loop);
+                    if (isMobileDevice) {
+                        markDirty();
+                    } else {
+                        requestAnimationFrame(loop);
+                    }
                 },
                 buildGraphFromLibrary,
                 fitToScreen,
                 focusLesson,
                 focusTopic,
                 resize,
+                requestRender: markDirty,
             };
         })();
 
@@ -1958,6 +2382,7 @@
                 html.classList.add('light');
             }
             localStorage.setItem(STORAGE_KEYS.THEME, theme);
+            if (typeof graphEngine !== 'undefined') graphEngine.requestRender();
         }
 
         function renderAll() {
@@ -1965,6 +2390,7 @@
             renderSidebarFilters();
             renderTopicList();
             renderReader();
+            if (typeof graphEngine !== 'undefined') graphEngine.requestRender();
         }
 
         document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
