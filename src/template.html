@@ -20,6 +20,19 @@
         body {
             font-family: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
             overflow: hidden;
+            height: 100vh;
+            height: 100dvh;
+        }
+        #graphLegendPanel {
+            bottom: max(0.75rem, env(safe-area-inset-bottom));
+        }
+        @media (min-width: 640px) {
+            #graphLegendPanel {
+                bottom: 1rem;
+            }
+        }
+        #graphLegendPanel button {
+            touch-action: manipulation;
         }
 
         /* Sleek Scrollbars */
@@ -215,7 +228,7 @@
         }
     </style>
 </head>
-<body class="bg-[#f8f9f7] text-slate-900 dark:bg-slate-950 dark:text-slate-100 h-screen flex flex-col transition-colors duration-200 select-none">
+<body class="bg-[#f8f9f7] text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col transition-colors duration-200 select-none">
 
     <!-- ==================== TOP HEADER ==================== -->
     <header class="h-16 shrink-0 bg-white dark:bg-slate-900 border-b border-stone-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2 z-30 shadow-sm">
@@ -348,29 +361,18 @@
             </div>
 
             <!-- Top-Right Floating Graph Toolbar -->
-            <div class="absolute top-4 right-4 flex flex-wrap items-center gap-2 z-10 max-w-[calc(100%-2rem)]">
+            <div class="absolute top-4 right-4 flex flex-wrap items-center gap-2 z-20 max-w-[calc(100%-2rem)]">
                 <div class="bg-white/95 dark:bg-slate-900/95 graph-glass border border-stone-200 dark:border-slate-800 rounded-xl p-1 shadow-md flex items-center gap-1">
-                    <button id="physicsOnBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+                    <button id="physicsOnBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
                         فيزياء مرنة
                     </button>
-                    <button id="physicsOffBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+                    <button id="physicsOffBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
                         تثبيت المواقع
                     </button>
                 </div>
 
                 <div class="bg-white/95 dark:bg-slate-900/95 graph-glass border border-stone-200 dark:border-slate-800 rounded-xl p-1 shadow-md flex items-center gap-1">
-                    <button id="zoomInBtn" title="تكبير" class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                    </button>
-                    <button id="zoomOutBtn" title="تصغير" class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
-                    </button>
-                    <div class="w-px h-4 bg-stone-200 dark:bg-slate-700 mx-0.5"></div>
-                    <button id="fitScreenBtn" class="px-2.5 py-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center gap-1" title="ملاءمة جميع العناقيد مع الشاشة">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
-                        ملاءمة الشاشة
-                    </button>
-                    <button id="resetLayoutBtn" class="px-2.5 py-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center gap-1" title="إعادة توزيع العناقيد">
+                    <button id="resetLayoutBtn" type="button" class="px-2.5 py-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center gap-1" title="إعادة توزيع العناقيد">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
                         إعادة الترتيب
                     </button>
@@ -378,10 +380,10 @@
             </div>
 
             <!-- Bottom-Left Floating Color Legend (ONLY 4 Lesson Progress States) -->
-            <div class="absolute bottom-4 left-4 bg-white/95 dark:bg-slate-900/95 graph-glass border border-stone-200 dark:border-slate-800 rounded-2xl p-3 shadow-lg z-10 max-w-[calc(100%-2rem)]">
+            <div id="graphLegendPanel" class="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-auto bg-white/95 dark:bg-slate-900/95 graph-glass border border-stone-200 dark:border-slate-800 rounded-2xl p-2.5 sm:p-3 shadow-lg z-20 sm:max-w-[calc(100%-2rem)]">
                 <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center justify-between gap-4">
                     <span>دليل الألوان</span>
-                    <button id="graphClearFilterBtn" class="hidden text-emerald-700 dark:text-emerald-400 hover:underline">عرض الكل</button>
+                    <button id="graphClearFilterBtn" type="button" class="hidden text-emerald-700 dark:text-emerald-400 hover:underline">عرض الكل</button>
                 </div>
                 <div id="graphLegendContainer" class="flex flex-wrap items-center gap-1.5"></div>
             </div>
@@ -2275,6 +2277,7 @@
                     const m = STATUS_META[key];
                     const isActive = state.graphStatusFilter === key;
                     const btn = document.createElement('button');
+                    btn.type = 'button';
                     btn.className = `px-2.5 py-1 rounded-full text-[11px] font-medium border transition flex items-center gap-1.5 ${
                         isActive
                             ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
@@ -2319,13 +2322,6 @@
 
             document.getElementById('physicsOnBtn').addEventListener('click', () => setPhysics(true));
             document.getElementById('physicsOffBtn').addEventListener('click', () => setPhysics(false));
-            document.getElementById('zoomInBtn').addEventListener('click', () => {
-                animateCameraTo(camX, camY, Math.min(2.5, zoom * 1.18), 180);
-            });
-            document.getElementById('zoomOutBtn').addEventListener('click', () => {
-                animateCameraTo(camX, camY, Math.max(0.25, zoom / 1.18), 180);
-            });
-            document.getElementById('fitScreenBtn').addEventListener('click', () => fitToScreen(true));
             document.getElementById('resetLayoutBtn').addEventListener('click', () => {
                 buildGraphFromLibrary();
                 fitToScreen(true);
@@ -2336,8 +2332,15 @@
                 renderLegend();
                 markDirty();
             });
+            const legendPanel = document.getElementById('graphLegendPanel');
+            if (legendPanel) {
+                legendPanel.addEventListener('pointerdown', e => e.stopPropagation());
+            }
 
             window.addEventListener('resize', resize);
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', resize);
+            }
 
             if (document.fonts && document.fonts.ready) {
                 document.fonts.ready.then(() => {
