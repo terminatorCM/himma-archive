@@ -1,0 +1,14 @@
+{
+  "titlePrefix": "أرشيف دروس",
+  "mosqueName": "X",
+  "appId": "com.mosque.lessons.archive",
+  "archiveKey": "mosque_main",
+  "firebase": {
+    "apiKey": "",
+    "authDomain": "",
+    "projectId": "",
+    "storageBucket": "",
+    "messagingSenderId": "",
+    "appId": ""
+  }
+}

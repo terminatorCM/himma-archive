@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="light">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ARCHIVE_TITLE}}</title>
+    <meta name="theme-color" content="#047857" />
+{{HEAD_ASSETS}}
+
+    <style>
+        :root {
+            --topic-track-border: rgba(214, 211, 209, 0.9);
+        }
+        .dark {
+            --topic-track-border: #1e293b;
+        }
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'IBM Plex Sans Arabic', 'Cairo', system-ui, sans-serif;
+            overflow: hidden;
+        }
+
+        /* Sleek Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.35);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.6);
+        }
+
+        /* Canvas & Cursors */
+        #graphCanvas {
+            touch-action: none;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .cursor-grab { cursor: grab; }
+        .cursor-grabbing { cursor: grabbing; }
+        .cursor-pointer-node { cursor: pointer; }
+
+        /* Toast Animation */
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .toast-enter {
+            animation: slideUpFade 0.25s ease-out forwards;
+        }
+
+        /* Rich Arabic Markdown Typography */
+        .md-content h1 {
+            font-size: 1.55em;
+            font-weight: 700;
+            margin-top: 1.25em;
+            margin-bottom: 0.6em;
+            line-height: 1.45;
+            color: #0f172a;
+        }
+        .md-content h1:first-child { margin-top: 0; }
+        .dark .md-content h1 { color: #f8fafc; }
+
+        .md-content h2 {
+            font-size: 1.3em;
+            font-weight: 700;
+            margin-top: 1.25em;
+            margin-bottom: 0.55em;
+            padding-bottom: 0.3em;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+            line-height: 1.45;
+            color: #0f172a;
+        }
+        .dark .md-content h2 { color: #f1f5f9; }
+
+        .md-content h3 {
+            font-size: 1.14em;
+            font-weight: 700;
+            margin-top: 1.1em;
+            margin-bottom: 0.45em;
+            color: #065f46;
+        }
+        .dark .md-content h3 { color: #34d399; }
+
+        .md-content h4 {
+            font-size: 1.04em;
+            font-weight: 600;
+            margin-top: 1em;
+            margin-bottom: 0.4em;
+            color: #334155;
+        }
+        .dark .md-content h4 { color: #cbd5e1; }
+
+        .md-content p {
+            margin-bottom: 1.05em;
+            line-height: 1.95;
+        }
+
+        .md-content ul {
+            list-style-type: disc;
+            padding-right: 1.5em;
+            margin-bottom: 1.1em;
+            line-height: 1.9;
+        }
+        .md-content ol {
+            list-style-type: decimal;
+            padding-right: 1.5em;
+            margin-bottom: 1.1em;
+            line-height: 1.9;
+        }
+        .md-content li {
+            margin-bottom: 0.35em;
+        }
+
+        .md-content blockquote {
+            border-right: 4px solid #059669;
+            background: rgba(16, 185, 129, 0.06);
+            padding: 0.85em 1.15em;
+            margin: 1.2em 0;
+            border-radius: 0.75rem 0 0 0.75rem;
+            color: #064e3b;
+            line-height: 1.95;
+        }
+        .dark .md-content blockquote {
+            border-right-color: #10b981;
+            background: rgba(16, 185, 129, 0.12);
+            color: #d1fae5;
+        }
+        .md-content blockquote p:last-child {
+            margin-bottom: 0;
+        }
+
+        .md-content code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.86em;
+            padding: 0.15em 0.4em;
+            border-radius: 0.375rem;
+            background: rgba(148, 163, 184, 0.18);
+            color: #0f766e;
+            direction: ltr;
+            unicode-bidi: isolate;
+        }
+        .dark .md-content code {
+            background: rgba(148, 163, 184, 0.16);
+            color: #5eead4;
+        }
+
+        .md-content pre {
+            direction: ltr;
+            text-align: left;
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 1em 1.2em;
+            border-radius: 0.75rem;
+            overflow-x: auto;
+            margin: 1.15em 0;
+            font-size: 0.85em;
+            line-height: 1.65;
+        }
+        .md-content pre code {
+            background: transparent;
+            color: inherit;
+            padding: 0;
+            font-size: inherit;
+        }
+
+        .md-content hr {
+            border: 0;
+            border-top: 1px solid rgba(148, 163, 184, 0.28);
+            margin: 1.5em 0;
+        }
+
+        .md-content a {
+            color: #047857;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+        .dark .md-content a {
+            color: #34d399;
+        }
+
+        .md-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2em 0;
+            font-size: 0.92em;
+            overflow: hidden;
+            border-radius: 0.75rem;
+            border: 1px solid rgba(148, 163, 184, 0.28);
+        }
+        .md-content th, .md-content td {
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            padding: 0.65em 0.9em;
+            text-align: right;
+        }
+        .md-content th {
+            background: rgba(16, 185, 129, 0.08);
+            font-weight: 700;
+        }
+        .dark .md-content th {
+            background: rgba(16, 185, 129, 0.14);
+        }
+    </style>
+</head>
+<body class="bg-[#f8f9f7] text-slate-900 dark:bg-slate-950 dark:text-slate-100 h-screen flex flex-col transition-colors duration-200 select-none">
+
+    <!-- ==================== TOP HEADER ==================== -->
+    <header class="h-16 shrink-0 bg-white dark:bg-slate-900 border-b border-stone-200 dark:border-slate-800 px-3 sm:px-5 flex items-center justify-between gap-2 z-30 shadow-sm">
+        <!-- Right side (RTL start): Sidebar Toggle + Brand -->
+        <div class="flex items-center gap-2.5 min-w-0">
+            <button id="toggleSidebarBtn" title="فتح / إغلاق القائمة الجانبية" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-stone-100 dark:hover:bg-slate-800 border border-stone-200/80 dark:border-slate-700/80 transition shrink-0">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+                <span class="hidden sm:inline text-xs font-semibold">القائمة</span>
+            </button>
+
+            <button id="brandHomeBtn" class="flex items-center gap-2.5 min-w-0 text-right group">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-700 to-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 id="libraryTitleHeader" class="text-sm sm:text-base font-bold leading-tight truncate text-slate-900 dark:text-white group-hover:text-emerald-700 dark:group-hover:text-emerald-400 transition">{{ARCHIVE_TITLE}}</h1>
+                </div>
+            </button>
+        </div>
+
+        <!-- Center: Explicit View Mode Switcher -->
+        <div class="flex items-center bg-stone-100 dark:bg-slate-800 p-1 rounded-xl border border-stone-200 dark:border-slate-700 shrink-0">
+            <button id="viewListBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16"/>
+                </svg>
+                <span class="hidden sm:inline">عرض القائمة</span>
+            </button>
+            <button id="viewGraphBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 9L11 15.8M15.5 9L13 15.8"/>
+                </svg>
+                <span class="hidden sm:inline">عرض الرسم البياني</span>
+            </button>
+        </div>
+
+        <!-- Left side (RTL end): Progress Count Badge, Optional Google Auth (Web Only), Backup/Restore, Theme -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <span id="headerProgressBadge" class="hidden xl:inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70">
+                0 / 0 مكتمل
+            </span>
+
+{{GOOGLE_AUTH_HTML}}
+
+            <div class="hidden sm:flex items-center border-r border-stone-200 dark:border-slate-700 pr-2 gap-1">
+                <button id="exportProgressBtn" title="تصدير التقدم" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                    </svg>
+                </button>
+                <input type="file" id="importProgressInput" accept=".json" class="hidden" />
+                <button id="importProgressBtn" title="استيراد التقدم" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800 transition">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <button id="themeToggleBtn" title="تبديل المظهر الفاتح / الداكن" class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800 transition">
+                <svg class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                </svg>
+                <svg class="w-5 h-5 block dark:hidden text-slate-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== SLIDE-OVER SIDEBAR (RIGHT EDGE, BOTH MODES) ==================== -->
+    <div id="sidebarBackdrop" class="fixed inset-0 top-16 bg-slate-900/35 backdrop-blur-[1px] z-30 hidden transition-opacity"></div>
+
+    <aside id="sidebar" class="fixed top-16 bottom-0 right-0 w-80 max-w-[88vw] bg-white dark:bg-slate-900 border-l border-stone-200 dark:border-slate-800 shadow-2xl z-40 flex flex-col transform translate-x-full transition-transform duration-200 ease-out">
+        <!-- Sidebar Top: Title & Close -->
+        <div class="px-4 py-3 border-b border-stone-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <span class="text-sm font-bold text-slate-800 dark:text-slate-100">القائمة</span>
+            <button id="closeSidebarBtn" title="إغلاق القائمة" class="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:hover:text-white hover:bg-stone-100 dark:hover:bg-slate-800 transition shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Overall Progress Summary (Counts Only, Zero %) -->
+        <div class="px-4 py-3 border-b border-stone-200 dark:border-slate-800 space-y-2.5">
+            <div class="flex items-center justify-between text-xs font-semibold">
+                <span class="text-slate-600 dark:text-slate-300">التقدم العام</span>
+                <span id="overallCountText" class="text-emerald-700 dark:text-emerald-400">0 / 0 مكتمل</span>
+            </div>
+            <div class="w-full h-2 bg-stone-100 dark:bg-slate-800 rounded-full overflow-hidden flex">
+                <div id="barCompleted" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+                <div id="barReviewing" class="bg-blue-500 h-full transition-all duration-300" style="width: 0%"></div>
+                <div id="barReading" class="bg-amber-500 h-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+        </div>
+
+        <!-- Search & Status Filter Chips -->
+        <div class="p-3 border-b border-stone-200 dark:border-slate-800 space-y-2.5">
+            <div class="relative">
+                <svg class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+                <input id="sidebarSearchInput" type="text" placeholder="ابحث في المواضيع والدروس..." class="w-full pr-9 pl-3 py-2 text-xs sm:text-sm rounded-lg bg-stone-100 dark:bg-slate-800 border border-transparent focus:border-emerald-600 focus:bg-white dark:focus:bg-slate-900 outline-none transition" />
+            </div>
+            <div id="sidebarFilterPills" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- Topic Accordion List -->
+        <div id="topicListContainer" class="flex-1 overflow-y-auto p-2.5 space-y-2"></div>
+    </aside>
+
+    <!-- ==================== MAIN WORKSPACE ==================== -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- VIEW 1: FOCUSED READING VIEW ("عرض القائمة") -->
+        <main id="listViewPane" class="flex-1 overflow-y-auto bg-[#f8f9f7] dark:bg-slate-950 p-4 sm:p-8 select-text">
+            <div id="readerContainer" class="max-w-3xl mx-auto"></div>
+        </main>
+
+        <!-- VIEW 2: INTERACTIVE PHYSICS GRAPH ("عرض الرسم البياني") -->
+        <div id="graphViewPane" class="hidden flex-1 relative w-full h-full bg-[#f4f5f2] dark:bg-slate-950 overflow-hidden">
+            <canvas id="graphCanvas"></canvas>
+
+            <!-- Hover Tooltip -->
+            <div id="graphTooltip" class="hidden fixed pointer-events-none z-20 bg-slate-900/95 dark:bg-slate-800/95 text-white px-3 py-2 rounded-xl shadow-lg border border-slate-700/80 text-xs max-w-xs">
+                <div id="tooltipSubtitle" class="hidden text-[10px] text-emerald-300 font-medium mb-0.5"></div>
+                <div id="tooltipTitle" class="font-bold text-xs leading-snug"></div>
+                <div id="tooltipStatus" class="hidden mt-1 items-center gap-1.5 text-[11px] text-slate-200"></div>
+            </div>
+
+            <!-- Top-Right Floating Graph Toolbar -->
+            <div class="absolute top-4 right-4 flex flex-wrap items-center gap-2 z-10 max-w-[calc(100%-2rem)]">
+                <div class="bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-stone-200 dark:border-slate-800 rounded-xl p-1 shadow-md flex items-center gap-1">
+                    <button id="physicsOnBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+                        فيزياء مرنة
+                    </button>
+                    <button id="physicsOffBtn" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5">
+                        تثبيت المواقع
+                    </button>
+                </div>
+
+                <div class="bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-stone-200 dark:border-slate-800 rounded-xl p-1 shadow-md flex items-center gap-1">
+                    <button id="zoomInBtn" title="تكبير" class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                    </button>
+                    <button id="zoomOutBtn" title="تصغير" class="p-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
+                    </button>
+                    <div class="w-px h-4 bg-stone-200 dark:bg-slate-700 mx-0.5"></div>
+                    <button id="fitScreenBtn" class="px-2.5 py-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center gap-1" title="ملاءمة جميع العناقيد مع الشاشة">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+                        ملاءمة الشاشة
+                    </button>
+                    <button id="resetLayoutBtn" class="px-2.5 py-1.5 rounded-lg hover:bg-stone-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-medium transition flex items-center gap-1" title="إعادة توزيع العناقيد">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                        إعادة الترتيب
+                    </button>
+                </div>
+            </div>
+
+            <!-- Bottom-Left Floating Color Legend (ONLY 4 Lesson Progress States) -->
+            <div class="absolute bottom-4 left-4 bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-stone-200 dark:border-slate-800 rounded-2xl p-3 shadow-lg z-10 max-w-[calc(100%-2rem)]">
+                <div class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-2 flex items-center justify-between gap-4">
+                    <span>دليل الألوان</span>
+                    <button id="graphClearFilterBtn" class="hidden text-emerald-700 dark:text-emerald-400 hover:underline">عرض الكل</button>
+                </div>
+                <div id="graphLegendContainer" class="flex flex-wrap items-center gap-1.5"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TOAST CONTAINER ==================== -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== BUILT CONFIG & LIBRARY DATA ==================== -->
+{{BUILD_DATA_SCRIPTS}}
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        /* =========================================================================
+           1. CONSTANTS & USACO STATUS DEFINITIONS
+           ========================================================================= */
+        const APP_CONFIG = window.__APP_CONFIG__ || {
+            target: 'web',
+            archiveKey: 'mosque_main',
+            archiveTitle: 'أرشيف دروس',
+            firebase: null
+        };
+
+        const KEY_PREFIX = 'mosque_lessons_' + (APP_CONFIG.archiveKey || 'default');
+        const STORAGE_KEYS = {
+            PROGRESS: KEY_PREFIX + '_progress_v3',
+            PROGRESS_TS: KEY_PREFIX + '_progress_ts_v3',
+            THEME: KEY_PREFIX + '_theme_v3',
+            FONT_SIZE: KEY_PREFIX + '_fontsize_v3',
+        };
+
+        const STATUS_META = {
+            not_started: {
+                key: 'not_started',
+                label: 'لم يبدأ',
+                color: '#94a3b8',
+                bgClass: 'bg-stone-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-stone-300 dark:border-slate-700',
+                activeClass: 'bg-slate-600 text-white border-slate-600 shadow-sm',
+            },
+            reading: {
+                key: 'reading',
+                label: 'قيد القراءة',
+                color: '#f59e0b',
+                bgClass: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+                activeClass: 'bg-amber-500 text-white border-amber-500 shadow-sm',
+            },
+            reviewing: {
+                key: 'reviewing',
+                label: 'قيد المراجعة',
+                color: '#3b82f6',
+                bgClass: 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+                activeClass: 'bg-blue-500 text-white border-blue-500 shadow-sm',
+            },
+            completed: {
+                key: 'completed',
+                label: 'مكتمل',
+                color: '#10b981',
+                bgClass: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
+                activeClass: 'bg-emerald-600 text-white border-emerald-600 shadow-sm',
+            },
+        };
+
+        const STATUS_ORDER = ['not_started', 'reading', 'reviewing', 'completed'];
+
+        const INITIAL_LIBRARY = window.__BUILT_LIBRARY__ || {
+            name: APP_CONFIG.archiveTitle || 'أرشيف دروس',
+            rootFormat: null,
+            rootContent: null,
+            topics: []
+        };
+
+        /* =========================================================================
+           2. APPLICATION STATE
+           ========================================================================= */
+        const state = {
+            library: INITIAL_LIBRARY,
+            progress: loadProgress(),
+            progressTimestamps: loadProgressTimestamps(),
+            viewMode: 'list', // 'list' | 'graph'
+            // Active page in "عرض القائمة":
+            // { type: 'root' } | { type: 'topic', id } | { type: 'lesson', id }
+            activePage: { type: 'root' },
+            listScrollTop: 0,
+            expandedTopics: new Set(),
+            searchQuery: '',
+            sidebarStatusFilter: 'all',
+            graphStatusFilter: 'all',
+            fontSize: Number(localStorage.getItem(STORAGE_KEYS.FONT_SIZE)) || 17,
+            sidebarOpen: false,
+        };
+
+        function initDefaultState() {
+            state.expandedTopics.clear();
+            state.library.topics.forEach(t => state.expandedTopics.add(t.id));
+            state.activePage = { type: 'root' };
+            state.listScrollTop = 0;
+        }
+
+        /* =========================================================================
+           3. UTILITIES (Arabic Normalization, Sorting, Safe Markdown Renderer)
+           ========================================================================= */
+        const arabicCollator = new Intl.Collator('ar', { numeric: true, sensitivity: 'base' });
+
+        function naturalCompare(a, b) {
+            return arabicCollator.compare(a, b);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function normalizeArabic(text) {
+            if (!text) return '';
+            return text
+                .replace(/[\u064B-\u065F\u0670]/g, '')
+                .replace(/[أإآ]/g, 'ا')
+                .replace(/ة/g, 'ه')
+                .replace(/ى/g, 'ي')
+                .toLowerCase()
+                .trim();
+        }
+
+        // Safe, dependency-free Markdown renderer (HTML-escaped first for XSS safety)
+        function renderMarkdown(raw) {
+            if (!raw) return '';
+            const safe = escapeHtml(raw).replace(/\r\n/g, '\n');
+
+            const codeBlocks = [];
+            const textWithPlaceholders = safe.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+                const idx = codeBlocks.length;
+                codeBlocks.push(`<pre><code>${code.replace(/\n$/, '')}</code></pre>`);
+                return `\n@@CODEBLOCK_${idx}@@\n`;
+            });
+
+            function parseInline(line) {
+                let s = line;
+                s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+                s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+                s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+                s = s.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
+                s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+                return s;
+            }
+
+            const lines = textWithPlaceholders.split('\n');
+            const out = [];
+            let i = 0;
+
+            while (i < lines.length) {
+                const line = lines[i];
+                const trimmed = line.trim();
+
+                if (!trimmed) {
+                    i++;
+                    continue;
+                }
+
+                const codeMatch = trimmed.match(/^@@CODEBLOCK_(\d+)@@$/);
+                if (codeMatch) {
+                    out.push(codeBlocks[Number(codeMatch[1])]);
+                    i++;
+                    continue;
+                }
+
+                if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+                    out.push('<hr />');
+                    i++;
+                    continue;
+                }
+
+                const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+                if (headingMatch) {
+                    const level = headingMatch[1].length;
+                    out.push(`<h${level}>${parseInline(headingMatch[2])}</h${level}>`);
+                    i++;
+                    continue;
+                }
+
+                if (trimmed.startsWith('&gt;')) {
+                    const quoteLines = [];
+                    while (i < lines.length && lines[i].trim().startsWith('&gt;')) {
+                        quoteLines.push(lines[i].trim().replace(/^&gt;\s?/, ''));
+                        i++;
+                    }
+                    out.push(`<blockquote><p>${quoteLines.map(parseInline).join('<br />')}</p></blockquote>`);
+                    continue;
+                }
+
+                if (trimmed.includes('|') && i + 1 < lines.length && /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1])) {
+                    const parseCells = row => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => parseInline(c.trim()));
+                    const headers = parseCells(lines[i]);
+                    i += 2;
+                    const bodyRows = [];
+                    while (i < lines.length && lines[i].trim().includes('|') && !lines[i].trim().startsWith('@@CODEBLOCK_')) {
+                        bodyRows.push(parseCells(lines[i]));
+                        i++;
+                    }
+                    const thead = `<thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>`;
+                    const tbody = `<tbody>${bodyRows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody>`;
+                    out.push(`<div class="overflow-x-auto"><table>${thead}${tbody}</table></div>`);
+                    continue;
+                }
+
+                if (/^[-*+]\s+/.test(trimmed)) {
+                    const items = [];
+                    while (i < lines.length && /^[-*+]\s+/.test(lines[i].trim())) {
+                        items.push(`<li>${parseInline(lines[i].trim().replace(/^[-*+]\s+/, ''))}</li>`);
+                        i++;
+                    }
+                    out.push(`<ul>${items.join('')}</ul>`);
+                    continue;
+                }
+
+                if (/^\d+[.)]\s+/.test(trimmed)) {
+                    const items = [];
+                    while (i < lines.length && /^\d+[.)]\s+/.test(lines[i].trim())) {
+                        items.push(`<li>${parseInline(lines[i].trim().replace(/^\d+[.)]\s+/, ''))}</li>`);
+                        i++;
+                    }
+                    out.push(`<ol>${items.join('')}</ol>`);
+                    continue;
+                }
+
+                const paraLines = [];
+                while (
+                    i < lines.length &&
+                    lines[i].trim() &&
+                    !/^(#{1,4}\s+|[-*+]\s+|\d+[.)]\s+|&gt;|(-{3,}|\*{3,}|_{3,})$|@@CODEBLOCK_\d+@@$)/.test(lines[i].trim())
+                ) {
+                    paraLines.push(parseInline(lines[i].trim()));
+                    i++;
+                }
+                if (paraLines.length > 0) {
+                    out.push(`<p>${paraLines.join('<br />')}</p>`);
+                }
+            }
+
+            return `<div class="md-content text-slate-700 dark:text-slate-300">${out.join('')}</div>`;
+        }
+
+        function renderPlainText(raw) {
+            if (!raw) return '';
+            const paragraphs = raw
+                .split(/\n{2,}/)
+                .map(p => `<p class="mb-5 leading-8 whitespace-pre-line text-slate-700 dark:text-slate-300">${escapeHtml(p.trim())}</p>`)
+                .join('');
+            return `<div>${paragraphs}</div>`;
+        }
+
+        function renderFormattedContent(content, format) {
+            return format === 'md' ? renderMarkdown(content) : renderPlainText(content);
+        }
+
+        /* =========================================================================
+           4. STORAGE, PROGRESS, CLOUD BRIDGE & TOAST HELPERS
+           ========================================================================= */
+        function loadProgress() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.PROGRESS);
+                return raw ? (JSON.parse(raw) || {}) : {};
+            } catch {
+                return {};
+            }
+        }
+
+        function loadProgressTimestamps() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.PROGRESS_TS);
+                return raw ? (JSON.parse(raw) || {}) : {};
+            } catch {
+                return {};
+            }
+        }
+
+        function saveProgress() {
+            try {
+                localStorage.setItem(STORAGE_KEYS.PROGRESS, JSON.stringify(state.progress));
+                localStorage.setItem(STORAGE_KEYS.PROGRESS_TS, JSON.stringify(state.progressTimestamps));
+            } catch {
+                // Ignore storage quota errors
+            }
+        }
+
+        function getLessonStatus(lessonId) {
+            const st = state.progress[lessonId];
+            return STATUS_META[st] ? st : 'not_started';
+        }
+
+        function setLessonStatus(lessonId, statusKey) {
+            if (!STATUS_META[statusKey]) return;
+            const now = Date.now();
+            state.progress[lessonId] = statusKey;
+            state.progressTimestamps[lessonId] = now;
+            saveProgress();
+            renderAll();
+            if (window.__mosqueCloudSync && typeof window.__mosqueCloudSync.pushLessonStatus === 'function') {
+                window.__mosqueCloudSync.pushLessonStatus(lessonId, statusKey, now);
+            }
+        }
+
+        // Clean bridge used ONLY by the Web Google Sync module
+        window.__MOSQUE_BRIDGE__ = {
+            getTimestampedProgress() {
+                const map = {};
+                Object.keys(state.progress).forEach(k => {
+                    if (STATUS_META[state.progress[k]]) {
+                        map[k] = {
+                            status: state.progress[k],
+                            updatedAt: Number(state.progressTimestamps[k]) || 1
+                        };
+                    }
+                });
+                return map;
+            },
+            mergeCloudProgress(cloudStatuses) {
+                if (!cloudStatuses || typeof cloudStatuses !== 'object') {
+                    return { changedLocal: false, needsPushToCloud: false, merged: this.getTimestampedProgress() };
+                }
+                let changedLocal = false;
+                let needsPushToCloud = false;
+                const keys = new Set([...Object.keys(state.progress), ...Object.keys(cloudStatuses)]);
+                keys.forEach(k => {
+                    const localStatus = STATUS_META[state.progress[k]] ? state.progress[k] : null;
+                    const localTs = Number(state.progressTimestamps[k]) || (localStatus ? 1 : 0);
+
+                    const rawCloud = cloudStatuses[k];
+                    const cloudStatus = typeof rawCloud === 'string'
+                        ? (STATUS_META[rawCloud] ? rawCloud : null)
+                        : (rawCloud && STATUS_META[rawCloud.status] ? rawCloud.status : null);
+                    const cloudTs = typeof rawCloud === 'object' && rawCloud ? (Number(rawCloud.updatedAt) || 1) : (cloudStatus ? 1 : 0);
+
+                    if (cloudStatus && (!localStatus || cloudTs > localTs)) {
+                        state.progress[k] = cloudStatus;
+                        state.progressTimestamps[k] = cloudTs;
+                        changedLocal = true;
+                    } else if (localStatus && (!cloudStatus || localTs > cloudTs)) {
+                        needsPushToCloud = true;
+                    }
+                });
+                if (changedLocal) {
+                    saveProgress();
+                    renderAll();
+                }
+                return { changedLocal, needsPushToCloud, merged: this.getTimestampedProgress() };
+            },
+            showToast
+        };
+
+        function getAllLessonsFlat() {
+            const list = [];
+            state.library.topics.forEach(topic => {
+                topic.lessons.forEach(lesson => {
+                    list.push({ topic, lesson });
+                });
+            });
+            return list;
+        }
+
+        function getTopicStats(topic) {
+            const total = topic.lessons.length;
+            let completed = 0;
+            topic.lessons.forEach(l => {
+                if (getLessonStatus(l.id) === 'completed') completed++;
+            });
+            return { total, completed };
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-900 dark:bg-slate-800 text-white border-slate-700',
+                success: 'bg-emerald-700 text-white border-emerald-600',
+                error: 'bg-rose-600 text-white border-rose-500',
+            };
+            toast.className = `toast-enter pointer-events-auto px-4 py-2.5 rounded-xl border shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(8px)';
+                toast.style.transition = 'all 0.2s ease';
+                setTimeout(() => toast.remove(), 220);
+            }, 3000);
+        }
+
+        /* =========================================================================
+           5. NAVIGATION HELPERS
+           ========================================================================= */
+        function openRootPage() {
+            state.activePage = { type: 'root' };
+            state.listScrollTop = 0;
+            state.viewMode = 'list';
+            setSidebarOpen(false);
+            applyViewModeUI();
+            renderAll();
+            document.getElementById('listViewPane').scrollTop = 0;
+        }
+
+        function openTopicPage(topicId) {
+            state.activePage = { type: 'topic', id: topicId };
+            state.listScrollTop = 0;
+            state.viewMode = 'list';
+            setSidebarOpen(false);
+            applyViewModeUI();
+            renderAll();
+            document.getElementById('listViewPane').scrollTop = 0;
+        }
+
+        function openLessonPage(lessonId) {
+            state.activePage = { type: 'lesson', id: lessonId };
+            state.listScrollTop = 0;
+            state.viewMode = 'list';
+            setSidebarOpen(false);
+            applyViewModeUI();
+            renderAll();
+            document.getElementById('listViewPane').scrollTop = 0;
+        }
+
+        function switchToListView() {
+            state.viewMode = 'list';
+            applyViewModeUI();
+            renderAll();
+            requestAnimationFrame(() => {
+                document.getElementById('listViewPane').scrollTop = state.listScrollTop || 0;
+            });
+        }
+
+        function switchToGraphView(focusTarget = null) {
+            if (state.viewMode === 'list') {
+                state.listScrollTop = document.getElementById('listViewPane').scrollTop;
+            }
+            state.viewMode = 'graph';
+            applyViewModeUI();
+            renderHeaderAndStats();
+            requestAnimationFrame(() => {
+                graphEngine.resize();
+                if (focusTarget && focusTarget.type === 'lesson') {
+                    graphEngine.focusLesson(focusTarget.id);
+                } else if (focusTarget && focusTarget.type === 'topic') {
+                    graphEngine.focusTopic(focusTarget.id);
+                } else {
+                    graphEngine.fitToScreen(false);
+                }
+            });
+        }
+
+        function applyViewModeUI() {
+            const listPane = document.getElementById('listViewPane');
+            const graphPane = document.getElementById('graphViewPane');
+            if (state.viewMode === 'list') {
+                listPane.classList.remove('hidden');
+                graphPane.classList.add('hidden');
+            } else {
+                listPane.classList.add('hidden');
+                graphPane.classList.remove('hidden');
+            }
+        }
+
+        // CRITICAL: Strictly toggles the slide-over sidebar ONLY — never changes viewMode!
+        function setSidebarOpen(open) {
+            state.sidebarOpen = open;
+            const sidebar = document.getElementById('sidebar');
+            const backdrop = document.getElementById('sidebarBackdrop');
+            if (open) {
+                sidebar.classList.remove('translate-x-full');
+                backdrop.classList.remove('hidden');
+            } else {
+                sidebar.classList.add('translate-x-full');
+                backdrop.classList.add('hidden');
+            }
+        }
+
+        /* =========================================================================
+           6. UI RENDERING (Header, Sidebar, Focused Reader)
+           ========================================================================= */
+        function renderHeaderAndStats() {
+            document.getElementById('libraryTitleHeader').textContent = state.library.name;
+
+            const flat = getAllLessonsFlat();
+            const total = flat.length;
+            const counts = { not_started: 0, reading: 0, reviewing: 0, completed: 0 };
+            flat.forEach(({ lesson }) => {
+                counts[getLessonStatus(lesson.id)]++;
+            });
+
+            const countStr = `${counts.completed} / ${total} مكتمل`;
+            document.getElementById('headerProgressBadge').textContent = countStr;
+            document.getElementById('overallCountText').textContent = countStr;
+
+            const wComp = total ? `${(counts.completed / total) * 100}%` : '0%';
+            const wRev = total ? `${(counts.reviewing / total) * 100}%` : '0%';
+            const wRead = total ? `${(counts.reading / total) * 100}%` : '0%';
+            document.getElementById('barCompleted').style.width = wComp;
+            document.getElementById('barReviewing').style.width = wRev;
+            document.getElementById('barReading').style.width = wRead;
+
+            // Mode switcher buttons
+            const listBtn = document.getElementById('viewListBtn');
+            const graphBtn = document.getElementById('viewGraphBtn');
+            const activeClasses = ['bg-white', 'dark:bg-slate-900', 'text-emerald-700', 'dark:text-emerald-400', 'shadow-sm'];
+            const inactiveClasses = ['text-slate-600', 'dark:text-slate-400', 'hover:text-slate-900', 'dark:hover:text-slate-200'];
+
+            if (state.viewMode === 'list') {
+                listBtn.classList.add(...activeClasses);
+                listBtn.classList.remove(...inactiveClasses);
+                graphBtn.classList.remove(...activeClasses);
+                graphBtn.classList.add(...inactiveClasses);
+            } else {
+                graphBtn.classList.add(...activeClasses);
+                graphBtn.classList.remove(...inactiveClasses);
+                listBtn.classList.remove(...activeClasses);
+                listBtn.classList.add(...inactiveClasses);
+            }
+        }
+
+        function renderSidebarFilters() {
+            const container = document.getElementById('sidebarFilterPills');
+            const options = [
+                { key: 'all', label: 'الكل' },
+                ...STATUS_ORDER.map(k => ({ key: k, label: STATUS_META[k].label, color: STATUS_META[k].color }))
+            ];
+            container.innerHTML = '';
+            options.forEach(opt => {
+                const isActive = state.sidebarStatusFilter === opt.key;
+                const btn = document.createElement('button');
+                btn.className = `px-2.5 py-1 rounded-full text-[11px] font-medium border transition flex items-center gap-1.5 ${
+                    isActive
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : 'bg-stone-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-stone-200 dark:border-slate-700 hover:border-emerald-500'
+                }`;
+                if (opt.color) {
+                    const dot = document.createElement('span');
+                    dot.className = 'w-2 h-2 rounded-full shrink-0';
+                    dot.style.backgroundColor = isActive ? '#ffffff' : opt.color;
+                    btn.appendChild(dot);
+                }
+                btn.appendChild(document.createTextNode(opt.label));
+                btn.addEventListener('click', () => {
+                    state.sidebarStatusFilter = (opt.key !== 'all' && state.sidebarStatusFilter === opt.key) ? 'all' : opt.key;
+                    renderSidebarFilters();
+                    renderTopicList();
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function renderTopicList() {
+            const container = document.getElementById('topicListContainer');
+            container.innerHTML = '';
+            const q = normalizeArabic(state.searchQuery);
+            let anyVisible = false;
+
+            state.library.topics.forEach(topic => {
+                const topicMatches = q && normalizeArabic(topic.title).includes(q);
+                const visibleLessons = topic.lessons.filter(lesson => {
+                    const statusMatch = state.sidebarStatusFilter === 'all' || getLessonStatus(lesson.id) === state.sidebarStatusFilter;
+                    const searchMatch = !q || topicMatches || normalizeArabic(lesson.title).includes(q);
+                    return statusMatch && searchMatch;
+                });
+
+                const showTopicItself = (state.sidebarStatusFilter === 'all' && (!q || topicMatches));
+                if (visibleLessons.length === 0 && !showTopicItself) return;
+                anyVisible = true;
+
+                const stats = getTopicStats(topic);
+                const isExpanded = state.expandedTopics.has(topic.id) || Boolean(q) || state.sidebarStatusFilter !== 'all';
+                const isTopicSelected = state.viewMode === 'list' && state.activePage.type === 'topic' && state.activePage.id === topic.id;
+
+                const completionRatio = stats.total > 0 ? stats.completed / stats.total : 0;
+                const outerWrapper = document.createElement('div');
+                const wrapper = document.createElement('div');
+                if (completionRatio > 0) {
+                    const deg = Math.round(completionRatio * 360);
+                    outerWrapper.className = 'rounded-xl';
+                    outerWrapper.style.padding = '2px';
+                    outerWrapper.style.background = completionRatio >= 1
+                        ? '#10b981'
+                        : `conic-gradient(#10b981 0deg ${deg}deg, var(--topic-track-border) ${deg}deg 360deg)`;
+                    wrapper.className = 'bg-stone-50 dark:bg-slate-900 overflow-hidden';
+                    wrapper.style.borderRadius = '10px';
+                    outerWrapper.appendChild(wrapper);
+                } else {
+                    outerWrapper.className = 'rounded-xl border border-stone-200/90 dark:border-slate-800 bg-stone-50/60 dark:bg-slate-900/50 overflow-hidden';
+                    wrapper.className = 'w-full';
+                    outerWrapper.appendChild(wrapper);
+                }
+
+                const headerRow = document.createElement('div');
+                headerRow.className = `flex items-center justify-between gap-1 px-1.5 py-1.5 transition ${
+                    isTopicSelected
+                        ? 'bg-emerald-50 dark:bg-emerald-950/50'
+                        : 'hover:bg-stone-100/80 dark:hover:bg-slate-800/60'
+                }`;
+
+                const chevronBtn = document.createElement('button');
+                chevronBtn.title = isExpanded ? 'طي' : 'توسيع';
+                chevronBtn.className = 'p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-stone-200/60 dark:hover:bg-slate-700/60 shrink-0 transition';
+                chevronBtn.innerHTML = `
+                    <svg class="w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-0' : 'rotate-90'}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                    </svg>
+                `;
+                chevronBtn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    if (state.expandedTopics.has(topic.id)) {
+                        state.expandedTopics.delete(topic.id);
+                    } else {
+                        state.expandedTopics.add(topic.id);
+                    }
+                    renderTopicList();
+                });
+
+                const titleBtn = document.createElement('button');
+                titleBtn.className = 'flex-1 min-w-0 py-1 px-1.5 rounded-lg flex items-center justify-between gap-2 text-right';
+                titleBtn.innerHTML = `
+                    <span class="font-semibold text-xs sm:text-sm truncate ${isTopicSelected ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-800 dark:text-slate-100'}">${escapeHtml(topic.title)}</span>
+                    <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">${stats.completed} / ${stats.total}</span>
+                `;
+                titleBtn.addEventListener('click', () => openTopicPage(topic.id));
+
+                headerRow.appendChild(chevronBtn);
+                headerRow.appendChild(titleBtn);
+                wrapper.appendChild(headerRow);
+
+                if (isExpanded && visibleLessons.length > 0) {
+                    const listEl = document.createElement('div');
+                    listEl.className = 'p-1.5 space-y-1 bg-white dark:bg-slate-900 border-t border-stone-200/70 dark:border-slate-800';
+                    visibleLessons.forEach(lesson => {
+                        const meta = STATUS_META[getLessonStatus(lesson.id)];
+                        const isSelected = state.viewMode === 'list' && state.activePage.type === 'lesson' && state.activePage.id === lesson.id;
+
+                        const itemBtn = document.createElement('button');
+                        itemBtn.className = `w-full px-2.5 py-2 rounded-lg text-right flex items-center gap-2.5 text-xs sm:text-sm transition ${
+                            isSelected
+                                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 font-semibold'
+                                : 'text-slate-700 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800/70'
+                        }`;
+                        itemBtn.innerHTML = `
+                            <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${meta.color}" title="${meta.label}"></span>
+                            <span class="truncate">${escapeHtml(lesson.title)}</span>
+                        `;
+                        itemBtn.addEventListener('click', () => openLessonPage(lesson.id));
+                        listEl.appendChild(itemBtn);
+                    });
+                    wrapper.appendChild(listEl);
+                }
+
+                container.appendChild(outerWrapper);
+            });
+
+            if (!anyVisible) {
+                container.innerHTML = `
+                    <div class="text-center py-10 px-4 text-slate-400 dark:text-slate-500 text-xs">
+                        لا توجد نتائج مطابقة للبحث.
+                    </div>
+                `;
+            }
+        }
+
+        function bindFontControls(container) {
+            const incBtn = container.querySelector('[data-action="font-inc"]');
+            const decBtn = container.querySelector('[data-action="font-dec"]');
+            const bodyEl = container.querySelector('.reader-body-text');
+            if (incBtn && bodyEl) {
+                incBtn.addEventListener('click', () => {
+                    state.fontSize = Math.min(24, state.fontSize + 1);
+                    localStorage.setItem(STORAGE_KEYS.FONT_SIZE, state.fontSize);
+                    bodyEl.style.fontSize = `${state.fontSize}px`;
+                });
+            }
+            if (decBtn && bodyEl) {
+                decBtn.addEventListener('click', () => {
+                    state.fontSize = Math.max(13, state.fontSize - 1);
+                    localStorage.setItem(STORAGE_KEYS.FONT_SIZE, state.fontSize);
+                    bodyEl.style.fontSize = `${state.fontSize}px`;
+                });
+            }
+        }
+
+        function renderReader() {
+            const container = document.getElementById('readerContainer');
+            const page = state.activePage;
+
+            // STATE A: ARCHIVE ROOT INTRODUCTION
+            if (!page || page.type === 'root') {
+                const hasRoot = Boolean(state.library.rootContent);
+                container.innerHTML = `
+                    <div class="flex items-center justify-end mb-4">
+                        <div class="flex items-center gap-1 bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-lg p-0.5">
+                            <button data-action="font-dec" title="تصغير الخط" class="px-2 py-1 rounded hover:bg-stone-100 dark:hover:bg-slate-800 font-bold text-xs text-slate-600 dark:text-slate-300">أ-</button>
+                            <button data-action="font-inc" title="تكبير الخط" class="px-2 py-1 rounded hover:bg-stone-100 dark:hover:bg-slate-800 font-bold text-xs text-slate-600 dark:text-slate-300">أ+</button>
+                        </div>
+                    </div>
+
+                    <article class="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 shadow-sm p-6 sm:p-8">
+                        ${hasRoot
+                            ? `<div class="reader-body-text" style="font-size: ${state.fontSize}px;">${renderFormattedContent(state.library.rootContent, state.library.rootFormat)}</div>`
+                            : `<h2 class="text-2xl font-bold text-slate-900 dark:text-white">${escapeHtml(state.library.name)}</h2>`
+                        }
+                    </article>
+                `;
+                bindFontControls(container);
+                return;
+            }
+
+            // STATE B: TOPIC PAGE (Focused strictly on this topic)
+            if (page.type === 'topic') {
+                const topic = state.library.topics.find(t => t.id === page.id);
+                if (!topic) {
+                    state.activePage = { type: 'root' };
+                    renderReader();
+                    return;
+                }
+
+                const hasTopicRoot = Boolean(topic.rootContent);
+                container.innerHTML = `
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">${escapeHtml(topic.title)}</h2>
+                        <div class="flex items-center gap-2">
+                            <button data-action="show-topic-in-graph" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 hover:border-emerald-500 text-emerald-700 dark:text-emerald-400 text-xs font-semibold transition">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 9L11 15.8M15.5 9L13 15.8"/>
+                                </svg>
+                                عرض في الرسم البياني
+                            </button>
+                            ${hasTopicRoot ? `
+                                <div class="flex items-center gap-1 bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-lg p-0.5">
+                                    <button data-action="font-dec" title="تصغير الخط" class="px-2 py-1 rounded hover:bg-stone-100 dark:hover:bg-slate-800 font-bold text-xs text-slate-600 dark:text-slate-300">أ-</button>
+                                    <button data-action="font-inc" title="تكبير الخط" class="px-2 py-1 rounded hover:bg-stone-100 dark:hover:bg-slate-800 font-bold text-xs text-slate-600 dark:text-slate-300">أ+</button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </div>
+
+                    ${hasTopicRoot ? `
+                        <article class="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 shadow-sm p-6 sm:p-8 mb-6">
+                            <div class="reader-body-text" style="font-size: ${state.fontSize}px;">
+                                ${renderFormattedContent(topic.rootContent, topic.rootFormat)}
+                            </div>
+                        </article>
+                    ` : ''}
+
+                    ${topic.lessons.length > 0 ? `
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 shadow-sm p-4 sm:p-5">
+                            <div class="space-y-1.5">
+                                ${topic.lessons.map(lesson => {
+                                    const meta = STATUS_META[getLessonStatus(lesson.id)];
+                                    return `
+                                        <button data-open-lesson="${escapeHtml(lesson.id)}" class="w-full px-3.5 py-3 rounded-xl border border-stone-200/80 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 bg-stone-50/40 dark:bg-slate-800/40 text-right flex items-center justify-between gap-2 transition">
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color:${meta.color}"></span>
+                                                <span class="text-sm font-medium text-slate-800 dark:text-slate-100 truncate">${escapeHtml(lesson.title)}</span>
+                                            </div>
+                                            <span class="text-xs text-slate-500 dark:text-slate-400 shrink-0">${meta.label}</span>
+                                        </button>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+                `;
+
+                bindFontControls(container);
+                const showTopicBtn = container.querySelector('[data-action="show-topic-in-graph"]');
+                if (showTopicBtn) {
+                    showTopicBtn.addEventListener('click', () => switchToGraphView({ type: 'topic', id: topic.id }));
+                }
+                container.querySelectorAll('[data-open-lesson]').forEach(btn => {
+                    btn.addEventListener('click', () => openLessonPage(btn.getAttribute('data-open-lesson')));
+                });
+                return;
+            }
+
+            // STATE C: LESSON PAGE (Focused strictly on this lesson)
+            let activeTopic = null;
+            let lessonIndex = -1;
+            for (const t of state.library.topics) {
+                const idx = t.lessons.findIndex(l => l.id === page.id);
+                if (idx !== -1) {
+                    activeTopic = t;
+                    lessonIndex = idx;
+                    break;
+                }
+            }
+            if (!activeTopic || lessonIndex === -1) {
+                state.activePage = { type: 'root' };
+                renderReader();
+                return;
+            }
+
+            const topic = activeTopic;
+            const lesson = topic.lessons[lessonIndex];
+            const prevLesson = lessonIndex > 0 ? topic.lessons[lessonIndex - 1] : null;
+            const nextLesson = lessonIndex < topic.lessons.length - 1 ? topic.lessons[lessonIndex + 1] : null;
+            const currentStatus = getLessonStatus(lesson.id);
+
+            container.innerHTML = `
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4 text-xs text-slate-500 dark:text-slate-400">
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                        <button data-open-topic="${escapeHtml(topic.id)}" class="text-emerald-700 dark:text-emerald-400 font-semibold hover:underline">${escapeHtml(topic.title)}</button>
+                        <span>/</span>
+                        <span class="text-slate-700 dark:text-slate-200 font-semibold">${escapeHtml(lesson.title)}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button data-action="show-lesson-in-graph" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 hover:border-emerald-500 text-emerald-700 dark:text-emerald-400 text-xs font-semibold transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="7" r="2.5"/><circle cx="12" cy="18" r="2.5"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8.5 9L11 15.8M15.5 9L13 15.8"/>
+                            </svg>
+                            عرض في الرسم البياني
+                        </button>
+                        <div class="flex items-center gap-1 bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 rounded-lg p-0.5">
+                            <button data-action="font-dec" title="تصغير الخط" class="px-2 py-1 rounded hover:bg-stone-100 dark:hover:bg-slate-800 font-bold text-xs text-slate-600 dark:text-slate-300">أ-</button>
+                            <button data-action="font-inc" title="تكبير الخط" class="px-2 py-1 rounded hover:bg-stone-100 dark:hover:bg-slate-800 font-bold text-xs text-slate-600 dark:text-slate-300">أ+</button>
+                        </div>
+                    </div>
+                </div>
+
+                <article class="bg-white dark:bg-slate-900 rounded-2xl border border-stone-200 dark:border-slate-800 shadow-sm p-6 sm:p-8">
+                    <h2 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white mb-5 leading-snug">
+                        ${escapeHtml(lesson.title)}
+                    </h2>
+
+                    <!-- USACO-Style 4-State Status Selector -->
+                    <div class="mb-6 p-3.5 rounded-xl bg-stone-50 dark:bg-slate-800/50 border border-stone-200/80 dark:border-slate-800">
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                            ${STATUS_ORDER.map(key => {
+                                const m = STATUS_META[key];
+                                const active = currentStatus === key;
+                                return `
+                                    <button data-status="${key}" class="status-btn px-2.5 py-2 rounded-xl border text-xs font-semibold transition flex items-center justify-center gap-1.5 ${active ? m.activeClass : m.bgClass}">
+                                        <span class="w-2.5 h-2.5 rounded-full ${active ? 'bg-white' : ''}" style="${active ? '' : `background-color:${m.color}`}"></span>
+                                        ${m.label}
+                                    </button>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+
+                    <div class="reader-body-text" style="font-size: ${state.fontSize}px;">
+                        ${renderFormattedContent(lesson.content, lesson.format)}
+                    </div>
+                </article>
+
+                <!-- Strict Intra-Topic Bottom Navigation -->
+                <div class="mt-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <button data-nav="prev" ${!prevLesson ? 'disabled' : ''} class="flex-1 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-right transition group ${
+                        prevLesson ? 'hover:border-emerald-500 cursor-pointer' : 'opacity-45 cursor-not-allowed'
+                    }">
+                        <span class="text-[11px] text-slate-400 block mb-0.5">→ الدرس السابق</span>
+                        <span class="text-xs sm:text-sm font-semibold block truncate ${
+                            prevLesson ? 'text-slate-800 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
+                        }">${prevLesson ? escapeHtml(prevLesson.title) : 'بداية الموضوع'}</span>
+                    </button>
+
+                    <div class="text-center text-xs font-semibold text-slate-500 dark:text-slate-400 px-3 py-1 shrink-0">
+                        الدرس ${lessonIndex + 1} من ${topic.lessons.length}
+                    </div>
+
+                    <button data-nav="next" ${!nextLesson ? 'disabled' : ''} class="flex-1 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-stone-200 dark:border-slate-800 text-left transition group ${
+                        nextLesson ? 'hover:border-emerald-500 cursor-pointer' : 'opacity-45 cursor-not-allowed'
+                    }">
+                        <span class="text-[11px] text-slate-400 block mb-0.5">الدرس التالي ←</span>
+                        <span class="text-xs sm:text-sm font-semibold block truncate ${
+                            nextLesson ? 'text-slate-800 dark:text-slate-100 group-hover:text-emerald-700 dark:group-hover:text-emerald-400' : 'text-slate-400 dark:text-slate-500'
+                        }">${nextLesson ? escapeHtml(nextLesson.title) : 'نهاية الموضوع'}</span>
+                    </button>
+                </div>
+            `;
+
+            bindFontControls(container);
+            container.querySelectorAll('.status-btn').forEach(btn => {
+                btn.addEventListener('click', () => setLessonStatus(lesson.id, btn.dataset.status));
+            });
+
+            const openTopicBtn = container.querySelector('[data-open-topic]');
+            if (openTopicBtn) {
+                openTopicBtn.addEventListener('click', () => openTopicPage(topic.id));
+            }
+
+            const showGraphBtn = container.querySelector('[data-action="show-lesson-in-graph"]');
+            if (showGraphBtn) {
+                showGraphBtn.addEventListener('click', () => switchToGraphView({ type: 'lesson', id: lesson.id }));
+            }
+
+            const prevBtn = container.querySelector('[data-nav="prev"]');
+            if (prevBtn && prevLesson) {
+                prevBtn.addEventListener('click', () => openLessonPage(prevLesson.id));
+            }
+            const nextBtn = container.querySelector('[data-nav="next"]');
+            if (nextBtn && nextLesson) {
+                nextBtn.addEventListener('click', () => openLessonPage(nextLesson.id));
+            }
+        }
+
+        /* =========================================================================
+           7. INTERACTIVE PHYSICS GRAPH ENGINE (EXACT CSES STYLE, NO CENTRAL NODE)
+           ========================================================================= */
+        const graphEngine = (() => {
+            const canvas = document.getElementById('graphCanvas');
+            const ctx = canvas.getContext('2d');
+            const tooltip = document.getElementById('graphTooltip');
+
+            let width = 800;
+            let height = 600;
+            let dpr = window.devicePixelRatio || 1;
+            let nodes = [];
+            let edges = [];
+            let physicsEnabled = true;
+
+            let camX = 0;
+            let camY = 0;
+            let zoom = 1;
+            let camAnim = null;
+
+            let draggingNode = null;
+            let isPanning = false;
+            let lastPointerPos = { x: 0, y: 0 };
+            let pointerMovedDist = 0;
+            let hoveredNode = null;
+            let highlightedNodeId = null;
+
+            function animateCameraTo(targetX, targetY, targetZoom, duration = 300) {
+                if (duration <= 0) {
+                    camAnim = null;
+                    camX = targetX;
+                    camY = targetY;
+                    zoom = targetZoom;
+                    return;
+                }
+                camAnim = {
+                    startX: camX,
+                    startY: camY,
+                    startZoom: zoom,
+                    targetX,
+                    targetY,
+                    targetZoom,
+                    startTime: performance.now(),
+                    duration,
+                };
+            }
+
+            function stepCameraAnimation() {
+                if (!camAnim) return;
+                const elapsed = performance.now() - camAnim.startTime;
+                const t = Math.min(1, elapsed / camAnim.duration);
+                const ease = 1 - Math.pow(1 - t, 3);
+
+                camX = camAnim.startX + (camAnim.targetX - camAnim.startX) * ease;
+                camY = camAnim.startY + (camAnim.targetY - camAnim.startY) * ease;
+                zoom = camAnim.startZoom + (camAnim.targetZoom - camAnim.startZoom) * ease;
+
+                if (t >= 1) camAnim = null;
+            }
+
+            function buildGraphFromLibrary() {
+                nodes = [];
+                edges = [];
+                highlightedNodeId = null;
+
+                const topics = state.library.topics;
+                const topicCount = topics.length;
+                const cols = Math.ceil(Math.sqrt(Math.max(1, topicCount)));
+                const rows = Math.ceil(topicCount / cols);
+                const spacingX = 275;
+                const spacingY = 235;
+
+                ctx.font = '700 14px "IBM Plex Sans Arabic", sans-serif';
+
+                topics.forEach((topic, tIdx) => {
+                    const col = tIdx % cols;
+                    const row = Math.floor(tIdx / cols);
+                    const tx = (col - (cols - 1) / 2) * spacingX;
+                    const ty = (row - (rows - 1) / 2) * spacingY;
+
+                    const labelText = topic.title.length > 24 ? topic.title.slice(0, 22) + '…' : topic.title;
+                    const pillW = Math.max(96, Math.min(200, ctx.measureText(labelText).width + 36));
+                    const pillH = 44;
+
+                    const topicNode = {
+                        id: `topic:${topic.id}`,
+                        topicId: topic.id,
+                        topicRef: topic,
+                        type: 'topic',
+                        label: topic.title,
+                        displayLabel: labelText,
+                        x: tx,
+                        y: ty,
+                        vx: 0,
+                        vy: 0,
+                        width: pillW,
+                        height: pillH,
+                        radius: Math.max(pillW, pillH) / 2,
+                    };
+                    nodes.push(topicNode);
+
+                    const lCount = topic.lessons.length;
+                    topic.lessons.forEach((lesson, lIdx) => {
+                        const angle = (lIdx / Math.max(1, lCount)) * Math.PI * 2 - Math.PI / 2;
+                        const dist = 96;
+                        const lx = tx + Math.cos(angle) * dist;
+                        const ly = ty + Math.sin(angle) * dist;
+
+                        const lessonNode = {
+                            id: `lesson:${lesson.id}`,
+                            lessonId: lesson.id,
+                            topicId: topic.id,
+                            topicTitle: topic.title,
+                            type: 'lesson',
+                            label: lesson.title,
+                            x: lx,
+                            y: ly,
+                            vx: 0,
+                            vy: 0,
+                            radius: 21,
+                        };
+                        nodes.push(lessonNode);
+                        edges.push({ source: topicNode, target: lessonNode, length: 96 });
+                    });
+                });
+
+                fitToScreen(false);
+            }
+
+            function fitToScreen(animate = true) {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                const viewW = rect.width > 0 ? rect.width : width;
+                const viewH = rect.height > 0 ? rect.height : height;
+
+                if (nodes.length === 0) {
+                    animateCameraTo(0, 0, 1, animate ? 300 : 0);
+                    return;
+                }
+
+                let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+                for (const n of nodes) {
+                    const halfW = n.type === 'topic' ? n.width / 2 : n.radius;
+                    const halfH = n.type === 'topic' ? n.height / 2 : n.radius;
+                    minX = Math.min(minX, n.x - halfW - 48);
+                    maxX = Math.max(maxX, n.x + halfW + 48);
+                    minY = Math.min(minY, n.y - halfH - 28);
+                    maxY = Math.max(maxY, n.y + halfH + 28);
+                }
+
+                const boxW = Math.max(120, maxX - minX);
+                const boxH = Math.max(120, maxY - minY);
+                const midX = (minX + maxX) / 2;
+                const midY = (minY + maxY) / 2;
+
+                const padX = 32;
+                const padTop = 68;
+                const padBottom = 74;
+                const availW = Math.max(160, viewW - padX * 2);
+                const availH = Math.max(160, viewH - padTop - padBottom);
+
+                const rawScale = Math.min(availW / boxW, availH / boxH) * 0.96;
+                const targetZoom = Math.max(0.35, Math.min(1.45, rawScale));
+
+                const verticalOffsetPx = (padTop - padBottom) / 2;
+                animateCameraTo(-midX, -midY + verticalOffsetPx / targetZoom, targetZoom, animate ? 300 : 0);
+            }
+
+            function focusLesson(lessonId) {
+                const node = nodes.find(n => n.type === 'lesson' && n.lessonId === lessonId);
+                if (!node) return;
+                highlightedNodeId = node.id;
+                animateCameraTo(-node.x, -node.y, Math.min(1.0, Math.max(zoom, 0.9)), 300);
+            }
+
+            function focusTopic(topicId) {
+                const node = nodes.find(n => n.type === 'topic' && n.topicId === topicId);
+                if (!node) return;
+                highlightedNodeId = node.id;
+                animateCameraTo(-node.x, -node.y, Math.min(1.0, Math.max(zoom, 0.9)), 300);
+            }
+
+            function resize() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                if (rect.width === 0 || rect.height === 0) return;
+                width = rect.width;
+                height = rect.height;
+                dpr = window.devicePixelRatio || 1;
+                canvas.width = Math.round(width * dpr);
+                canvas.height = Math.round(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            function screenToWorld(sx, sy) {
+                return {
+                    x: (sx - width / 2) / zoom - camX,
+                    y: (sy - height / 2) / zoom - camY,
+                };
+            }
+
+            function findNodeAt(wx, wy) {
+                for (let i = nodes.length - 1; i >= 0; i--) {
+                    const n = nodes[i];
+                    if (n.type === 'topic') {
+                        const hw = n.width / 2 + 6;
+                        const hh = n.height / 2 + 6;
+                        if (wx >= n.x - hw && wx <= n.x + hw && wy >= n.y - hh && wy <= n.y + hh) {
+                            return n;
+                        }
+                    } else {
+                        const dx = wx - n.x;
+                        const dy = wy - n.y;
+                        if (dx * dx + dy * dy <= (n.radius + 6) * (n.radius + 6)) {
+                            return n;
+                        }
+                    }
+                }
+                return null;
+            }
+
+            function stepPhysics() {
+                if (!physicsEnabled) return;
+
+                const repulsionSameCluster = 3200;
+                const repulsionDiffCluster = 5000;
+                const springK = 0.036;
+                const damping = 0.84;
+                const centerGravity = 0.005;
+
+                for (let i = 0; i < nodes.length; i++) {
+                    for (let j = i + 1; j < nodes.length; j++) {
+                        const a = nodes[i];
+                        const b = nodes[j];
+                        let dx = b.x - a.x;
+                        let dy = b.y - a.y;
+                        let distSq = dx * dx + dy * dy;
+                        if (distSq < 1) {
+                            dx = (Math.random() - 0.5) * 2;
+                            dy = (Math.random() - 0.5) * 2;
+                            distSq = dx * dx + dy * dy;
+                        }
+                        const dist = Math.sqrt(distSq);
+                        const rep = (a.topicId === b.topicId) ? repulsionSameCluster : repulsionDiffCluster;
+                        const force = rep / distSq;
+                        const fx = (dx / dist) * force;
+                        const fy = (dy / dist) * force;
+
+                        if (a !== draggingNode) { a.vx -= fx; a.vy -= fy; }
+                        if (b !== draggingNode) { b.vx += fx; b.vy += fy; }
+                    }
+                }
+
+                for (const edge of edges) {
+                    const a = edge.source;
+                    const b = edge.target;
+                    const dx = b.x - a.x;
+                    const dy = b.y - a.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+                    const diff = dist - edge.length;
+                    const fx = (dx / dist) * diff * springK;
+                    const fy = (dy / dist) * diff * springK;
+
+                    if (a !== draggingNode) { a.vx += fx; a.vy += fy; }
+                    if (b !== draggingNode) { b.vx -= fx; b.vy -= fy; }
+                }
+
+                for (const n of nodes) {
+                    if (n === draggingNode) {
+                        n.vx = 0;
+                        n.vy = 0;
+                        continue;
+                    }
+                    const pull = n.type === 'topic' ? centerGravity * 1.25 : centerGravity * 0.7;
+                    n.vx -= n.x * pull;
+                    n.vy -= n.y * pull;
+
+                    n.vx *= damping;
+                    n.vy *= damping;
+
+                    const speed = Math.sqrt(n.vx * n.vx + n.vy * n.vy);
+                    if (speed > 24) {
+                        n.vx = (n.vx / speed) * 24;
+                        n.vy = (n.vy / speed) * 24;
+                    }
+
+                    n.x += n.vx;
+                    n.y += n.vy;
+                }
+            }
+
+            function roundRect(ctx, x, y, w, h, r) {
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.lineTo(x + w - r, y);
+                ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+                ctx.lineTo(x + w, y + h - r);
+                ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                ctx.lineTo(x + r, y + h);
+                ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+                ctx.lineTo(x, y + r);
+                ctx.quadraticCurveTo(x, y, x + r, y);
+                ctx.closePath();
+            }
+
+            function roundRectFromTop(ctx, x, y, w, h, r) {
+                const cr = Math.min(r, w / 2, h / 2);
+                ctx.beginPath();
+                ctx.moveTo(x + w / 2, y);
+                ctx.lineTo(x + w - cr, y);
+                ctx.arc(x + w - cr, y + cr, cr, -Math.PI / 2, 0, false);
+                ctx.lineTo(x + w, y + h - cr);
+                ctx.arc(x + w - cr, y + h - cr, cr, 0, Math.PI / 2, false);
+                ctx.lineTo(x + cr, y + h);
+                ctx.arc(x + cr, y + h - cr, cr, Math.PI / 2, Math.PI, false);
+                ctx.lineTo(x, y + cr);
+                ctx.arc(x + cr, y + cr, cr, Math.PI, Math.PI * 1.5, false);
+                ctx.lineTo(x + w / 2, y);
+                return 2 * (w - 2 * cr) + 2 * (h - 2 * cr) + 2 * Math.PI * cr;
+            }
+
+            function draw() {
+                if (state.viewMode !== 'graph') return;
+                const isDark = document.documentElement.classList.contains('dark');
+
+                ctx.fillStyle = isDark ? '#020617' : '#f4f5f2';
+                ctx.fillRect(0, 0, width, height);
+
+                // Subtle dot grid
+                ctx.save();
+                const gridSize = 36 * zoom;
+                if (gridSize > 12) {
+                    const offsetX = ((width / 2 + camX * zoom) % gridSize + gridSize) % gridSize;
+                    const offsetY = ((height / 2 + camY * zoom) % gridSize + gridSize) % gridSize;
+                    ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(100, 116, 139, 0.16)';
+                    for (let gx = offsetX; gx < width; gx += gridSize) {
+                        for (let gy = offsetY; gy < height; gy += gridSize) {
+                            ctx.beginPath();
+                            ctx.arc(gx, gy, 1.2, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                }
+                ctx.restore();
+
+                ctx.save();
+                ctx.translate(width / 2, height / 2);
+                ctx.scale(zoom, zoom);
+                ctx.translate(camX, camY);
+
+                // Edges
+                for (const edge of edges) {
+                    const isHoverConnected = hoveredNode && (edge.source === hoveredNode || edge.target === hoveredNode);
+                    const isHighlightConnected = highlightedNodeId && (edge.source.id === highlightedNodeId || edge.target.id === highlightedNodeId);
+
+                    ctx.beginPath();
+                    ctx.moveTo(edge.source.x, edge.source.y);
+                    ctx.lineTo(edge.target.x, edge.target.y);
+                    ctx.lineWidth = (isHoverConnected || isHighlightConnected) ? 3 : 2;
+                    ctx.strokeStyle = isHoverConnected
+                        ? (isDark ? '#6366f1' : '#334155')
+                        : isHighlightConnected
+                            ? (isDark ? '#38bdf8' : '#0f766e')
+                            : (isDark ? 'rgba(148, 163, 184, 0.28)' : 'rgba(100, 116, 139, 0.34)');
+                    ctx.stroke();
+                }
+
+                // Nodes
+                for (const n of nodes) {
+                    const isHovered = hoveredNode === n;
+                    const isHighlighted = highlightedNodeId === n.id;
+                    let alpha = 1;
+
+                    if (state.graphStatusFilter !== 'all' && n.type === 'lesson') {
+                        if (getLessonStatus(n.lessonId) !== state.graphStatusFilter) {
+                            alpha = 0.2;
+                        }
+                    }
+
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    ctx.shadowColor = isDark ? 'rgba(0,0,0,0.55)' : 'rgba(15,23,42,0.14)';
+                    ctx.shadowBlur = (isHovered || isHighlighted) ? 16 : 8;
+                    ctx.shadowOffsetY = 3;
+
+                    if (n.type === 'topic') {
+                        const w = n.width + (isHovered ? 4 : 0);
+                        const h = n.height + (isHovered ? 2 : 0);
+                        const stats = n.topicRef ? getTopicStats(n.topicRef) : { total: 0, completed: 0 };
+                        const ratio = stats.total > 0 ? Math.min(1, stats.completed / stats.total) : 0;
+
+                        const perimeter = roundRectFromTop(ctx, n.x - w / 2, n.y - h / 2, w, h, 14);
+                        ctx.fillStyle = isDark ? '#1e293b' : '#ffffff';
+                        ctx.fill();
+                        ctx.lineWidth = (isHovered || isHighlighted) ? 2.5 : 2;
+                        ctx.strokeStyle = (isHovered || isHighlighted)
+                            ? (isDark ? '#94a3b8' : '#334155')
+                            : (isDark ? '#475569' : '#94a3b8');
+                        ctx.stroke();
+
+                        ctx.shadowBlur = 0;
+                        ctx.shadowOffsetY = 0;
+
+                        if (ratio > 0) {
+                            roundRectFromTop(ctx, n.x - w / 2, n.y - h / 2, w, h, 14);
+                            ctx.lineWidth = (isHovered || isHighlighted) ? 3.2 : 2.8;
+                            ctx.strokeStyle = '#10b981';
+                            ctx.lineCap = 'round';
+                            if (ratio < 1) {
+                                ctx.setLineDash([perimeter * ratio, perimeter + 10]);
+                                ctx.lineDashOffset = 0;
+                            } else {
+                                ctx.setLineDash([]);
+                            }
+                            ctx.stroke();
+                            ctx.setLineDash([]);
+                        }
+
+                        ctx.font = '700 14px "IBM Plex Sans Arabic", sans-serif';
+                        ctx.fillStyle = isDark ? '#f8fafc' : '#0f172a';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(n.displayLabel, n.x, n.y + 0.5);
+                    } else {
+                        const statusKey = getLessonStatus(n.lessonId);
+                        const meta = STATUS_META[statusKey];
+                        ctx.beginPath();
+                        ctx.arc(n.x, n.y, n.radius + (isHovered ? 2.5 : 0), 0, Math.PI * 2);
+                        ctx.fillStyle = meta.color;
+                        ctx.fill();
+                        ctx.lineWidth = (isHovered || isHighlighted) ? 3.5 : 2.5;
+                        ctx.strokeStyle = isHighlighted ? '#0f172a' : (isDark ? '#0f172a' : '#ffffff');
+                        ctx.stroke();
+
+                        ctx.shadowBlur = 0;
+                        ctx.shadowOffsetY = 0;
+
+                        const labelText = n.label.length > 26 ? n.label.slice(0, 24) + '…' : n.label;
+                        ctx.font = '500 12px "IBM Plex Sans Arabic", sans-serif';
+                        const textW = ctx.measureText(labelText).width;
+                        const pillW = textW + 14;
+                        const pillH = 22;
+                        const pillX = n.x - pillW / 2;
+                        const pillY = n.y + n.radius + 9;
+
+                        ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.94)';
+                        roundRect(ctx, pillX, pillY, pillW, pillH, 6);
+                        ctx.fill();
+                        ctx.lineWidth = 1;
+                        ctx.strokeStyle = isDark ? 'rgba(51, 65, 85, 0.85)' : 'rgba(214, 211, 209, 0.95)';
+                        ctx.stroke();
+
+                        ctx.fillStyle = isDark ? '#f1f5f9' : '#1e293b';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(labelText, n.x, pillY + pillH / 2 + 0.5);
+                    }
+
+                    ctx.restore();
+                }
+
+                ctx.restore();
+            }
+
+            function updateTooltip(node, clientX, clientY) {
+                if (!node || draggingNode) {
+                    tooltip.classList.add('hidden');
+                    return;
+                }
+                const subEl = document.getElementById('tooltipSubtitle');
+                const titleEl = document.getElementById('tooltipTitle');
+                const statusEl = document.getElementById('tooltipStatus');
+
+                if (node.type === 'topic') {
+                    subEl.classList.add('hidden');
+                    titleEl.textContent = node.label;
+                    statusEl.classList.add('hidden');
+                    statusEl.classList.remove('flex');
+                } else {
+                    const meta = STATUS_META[getLessonStatus(node.lessonId)];
+                    subEl.textContent = node.topicTitle;
+                    subEl.classList.remove('hidden');
+                    titleEl.textContent = node.label;
+                    statusEl.innerHTML = `<span class="w-2 h-2 rounded-full" style="background-color:${meta.color}"></span><span>${meta.label}</span>`;
+                    statusEl.classList.remove('hidden');
+                    statusEl.classList.add('flex');
+                }
+
+                tooltip.classList.remove('hidden');
+                const offsetX = 14;
+                const offsetY = 14;
+                const tw = tooltip.offsetWidth || 160;
+                const th = tooltip.offsetHeight || 56;
+                const left = (clientX + offsetX + tw > window.innerWidth) ? clientX - tw - offsetX : clientX + offsetX;
+                const top = (clientY + offsetY + th > window.innerHeight) ? clientY - th - offsetY : clientY + offsetY;
+                tooltip.style.left = `${Math.max(8, left)}px`;
+                tooltip.style.top = `${Math.max(8, top)}px`;
+            }
+
+            function getPointerPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+            }
+
+            canvas.addEventListener('pointerdown', e => {
+                camAnim = null;
+                canvas.setPointerCapture(e.pointerId);
+                const pos = getPointerPos(e);
+                lastPointerPos = pos;
+                pointerMovedDist = 0;
+
+                const world = screenToWorld(pos.x, pos.y);
+                const hit = findNodeAt(world.x, world.y);
+
+                if (hit) {
+                    draggingNode = hit;
+                    tooltip.classList.add('hidden');
+                    canvas.className = 'cursor-grabbing';
+                } else {
+                    isPanning = true;
+                    canvas.className = 'cursor-grabbing';
+                }
+            });
+
+            canvas.addEventListener('pointermove', e => {
+                const pos = getPointerPos(e);
+                const dx = pos.x - lastPointerPos.x;
+                const dy = pos.y - lastPointerPos.y;
+                pointerMovedDist += Math.hypot(dx, dy);
+                lastPointerPos = pos;
+
+                if (draggingNode) {
+                    const world = screenToWorld(pos.x, pos.y);
+                    draggingNode.x = world.x;
+                    draggingNode.y = world.y;
+                    draggingNode.vx = 0;
+                    draggingNode.vy = 0;
+                } else if (isPanning) {
+                    camX += dx / zoom;
+                    camY += dy / zoom;
+                } else {
+                    const world = screenToWorld(pos.x, pos.y);
+                    hoveredNode = findNodeAt(world.x, world.y);
+                    canvas.className = hoveredNode ? 'cursor-pointer-node' : 'cursor-grab';
+                    updateTooltip(hoveredNode, e.clientX, e.clientY);
+                }
+            });
+
+            canvas.addEventListener('pointerleave', () => {
+                hoveredNode = null;
+                tooltip.classList.add('hidden');
+            });
+
+            canvas.addEventListener('pointerup', () => {
+                const wasClick = pointerMovedDist < 6;
+                const clickedNode = draggingNode;
+
+                draggingNode = null;
+                isPanning = false;
+                canvas.className = hoveredNode ? 'cursor-pointer-node' : 'cursor-grab';
+
+                if (wasClick && clickedNode) {
+                    tooltip.classList.add('hidden');
+                    if (clickedNode.type === 'lesson') {
+                        openLessonPage(clickedNode.lessonId);
+                    } else if (clickedNode.type === 'topic') {
+                        openTopicPage(clickedNode.topicId);
+                    }
+                }
+            });
+
+            canvas.addEventListener('wheel', e => {
+                e.preventDefault();
+                camAnim = null;
+                const pos = getPointerPos(e);
+                const before = screenToWorld(pos.x, pos.y);
+                const factor = e.deltaY < 0 ? 1.1 : 0.9;
+                zoom = Math.max(0.25, Math.min(2.5, zoom * factor));
+                const after = screenToWorld(pos.x, pos.y);
+                camX += (after.x - before.x);
+                camY += (after.y - before.y);
+            }, { passive: false });
+
+            function setPhysics(enabled) {
+                physicsEnabled = enabled;
+                const onBtn = document.getElementById('physicsOnBtn');
+                const offBtn = document.getElementById('physicsOffBtn');
+                if (enabled) {
+                    onBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-emerald-700 text-white shadow-sm';
+                    offBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800';
+                } else {
+                    offBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 bg-emerald-700 text-white shadow-sm';
+                    onBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 text-slate-600 dark:text-slate-300 hover:bg-stone-100 dark:hover:bg-slate-800';
+                }
+            }
+
+            function renderLegend() {
+                const container = document.getElementById('graphLegendContainer');
+                const clearBtn = document.getElementById('graphClearFilterBtn');
+                clearBtn.classList.toggle('hidden', state.graphStatusFilter === 'all');
+
+                container.innerHTML = '';
+                STATUS_ORDER.forEach(key => {
+                    const m = STATUS_META[key];
+                    const isActive = state.graphStatusFilter === key;
+                    const btn = document.createElement('button');
+                    btn.className = `px-2.5 py-1 rounded-full text-[11px] font-medium border transition flex items-center gap-1.5 ${
+                        isActive
+                            ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
+                            : 'bg-stone-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-stone-200 dark:border-slate-700 hover:border-slate-400'
+                    }`;
+                    btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full" style="background-color:${m.color}"></span>${m.label}`;
+                    btn.addEventListener('click', () => {
+                        state.graphStatusFilter = state.graphStatusFilter === key ? 'all' : key;
+                        renderLegend();
+                    });
+                    container.appendChild(btn);
+                });
+            }
+
+            function loop() {
+                if (state.viewMode === 'graph') {
+                    stepCameraAnimation();
+                    stepPhysics();
+                    draw();
+                }
+                requestAnimationFrame(loop);
+            }
+
+            document.getElementById('physicsOnBtn').addEventListener('click', () => setPhysics(true));
+            document.getElementById('physicsOffBtn').addEventListener('click', () => setPhysics(false));
+            document.getElementById('zoomInBtn').addEventListener('click', () => {
+                animateCameraTo(camX, camY, Math.min(2.5, zoom * 1.18), 180);
+            });
+            document.getElementById('zoomOutBtn').addEventListener('click', () => {
+                animateCameraTo(camX, camY, Math.max(0.25, zoom / 1.18), 180);
+            });
+            document.getElementById('fitScreenBtn').addEventListener('click', () => fitToScreen(true));
+            document.getElementById('resetLayoutBtn').addEventListener('click', () => {
+                buildGraphFromLibrary();
+                fitToScreen(true);
+                showToast('تمت إعادة ترتيب الرسم البياني.', 'info');
+            });
+            document.getElementById('graphClearFilterBtn').addEventListener('click', () => {
+                state.graphStatusFilter = 'all';
+                renderLegend();
+            });
+
+            window.addEventListener('resize', resize);
+
+            return {
+                init() {
+                    setPhysics(true);
+                    renderLegend();
+                    resize();
+                    buildGraphFromLibrary();
+                    requestAnimationFrame(loop);
+                },
+                buildGraphFromLibrary,
+                fitToScreen,
+                focusLesson,
+                focusTopic,
+                resize,
+            };
+        })();
+
+        /* =========================================================================
+           8. THEME, GLOBAL RENDER & EVENT LISTENERS
+           ========================================================================= */
+        function applyTheme(theme) {
+            const html = document.documentElement;
+            if (theme === 'dark') {
+                html.classList.add('dark');
+                html.classList.remove('light');
+            } else {
+                html.classList.remove('dark');
+                html.classList.add('light');
+            }
+            localStorage.setItem(STORAGE_KEYS.THEME, theme);
+        }
+
+        function renderAll() {
+            renderHeaderAndStats();
+            renderSidebarFilters();
+            renderTopicList();
+            renderReader();
+        }
+
+        document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+            setSidebarOpen(!state.sidebarOpen);
+        });
+        document.getElementById('closeSidebarBtn').addEventListener('click', () => setSidebarOpen(false));
+        document.getElementById('sidebarBackdrop').addEventListener('click', () => setSidebarOpen(false));
+
+        document.getElementById('sidebarSearchInput').addEventListener('input', e => {
+            state.searchQuery = e.target.value;
+            renderTopicList();
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && state.sidebarOpen) {
+                setSidebarOpen(false);
+            }
+        });
+
+        document.getElementById('brandHomeBtn').addEventListener('click', () => openRootPage());
+        document.getElementById('viewListBtn').addEventListener('click', () => switchToListView());
+        document.getElementById('viewGraphBtn').addEventListener('click', () => switchToGraphView());
+
+        document.getElementById('listViewPane').addEventListener('scroll', e => {
+            if (state.viewMode === 'list') {
+                state.listScrollTop = e.target.scrollTop;
+            }
+        });
+
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+            const isDark = document.documentElement.classList.contains('dark');
+            applyTheme(isDark ? 'light' : 'dark');
+        });
+
+        document.getElementById('exportProgressBtn').addEventListener('click', () => {
+            const blob = new Blob([JSON.stringify(state.progress, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'mosque-lessons-progress.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('تم تصدير التقدم بنجاح.', 'success');
+        });
+
+        document.getElementById('importProgressBtn').addEventListener('click', () => {
+            document.getElementById('importProgressInput').click();
+        });
+        document.getElementById('importProgressInput').addEventListener('change', async e => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                const parsed = JSON.parse(await file.text());
+                if (parsed && typeof parsed === 'object') {
+                    const now = Date.now();
+                    Object.keys(parsed).forEach(k => {
+                        if (STATUS_META[parsed[k]]) {
+                            state.progress[k] = parsed[k];
+                            state.progressTimestamps[k] = now;
+                        }
+                    });
+                    saveProgress();
+                    renderAll();
+                    showToast('تم استيراد التقدم بنجاح.', 'success');
+                }
+            } catch {
+                showToast('تعذّر قراءة ملف التقدم.', 'error');
+            }
+            e.target.value = '';
+        });
+
+        window.onload = function () {
+            const savedTheme = localStorage.getItem(STORAGE_KEYS.THEME) || 'light';
+            applyTheme(savedTheme);
+
+            initDefaultState();
+            applyViewModeUI();
+            renderAll();
+            graphEngine.init();
+        };
+    </script>
+{{EXTRA_SCRIPTS}}
+</body>
+</html>
