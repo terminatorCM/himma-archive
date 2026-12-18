@@ -1,6 +1,7 @@
 {
   "titlePrefix": "أرشيف دروس",
   "mosqueName": "حلقة همّة",
+  "logo": "src/logo.png",
   "appId": "com.mosque.lessons.archive",
   "archiveKey": "mosque_main",
   "firebase": {

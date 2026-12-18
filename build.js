@@ -176,9 +176,50 @@ function getIconSvg() {
 `;
 }
 
-function getCdnTailwindHead(includeManifest) {
+function loadCustomLogo(logoRelPath) {
+  if (!logoRelPath) return null;
+  const fullPath = path.isAbsolute(logoRelPath)
+    ? logoRelPath
+    : path.join(ROOT_DIR, logoRelPath);
+  if (!fs.existsSync(fullPath)) {
+    console.warn("  ! لم يتم العثور على ملف الشعار:", logoRelPath);
+    return null;
+  }
+  const ext = path.extname(fullPath).toLowerCase();
+  const mimeMap = {
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".svg": "image/svg+xml"
+  };
+  const mime = mimeMap[ext] || "image/png";
+  const buffer = fs.readFileSync(fullPath);
+  const fileName = "logo" + (ext || ".png");
+  return {
+    buffer,
+    mime,
+    fileName,
+    dataUri: `data:${mime};base64,${buffer.toString("base64")}`
+  };
+}
+
+function getBrandLogoHtml(customLogo, archiveTitle) {
+  if (customLogo) {
+    return `<div class="w-9 h-9 rounded-xl bg-white border border-stone-200 dark:border-slate-700 p-0.5 flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
+                    <img src="${customLogo.dataUri}" alt="${escapeHtml(archiveTitle)}" class="w-full h-full" style="object-fit: contain;" />
+                </div>`;
+  }
+  return `<div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-700 to-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+                    </svg>
+                </div>`;
+}
+
+function getCdnTailwindHead(includeManifest, iconHref = "icon.svg", iconType = "image/svg+xml") {
   const manifestLine = includeManifest ? `    <link rel="manifest" href="manifest.json" />\n` : "";
-  return `    <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  return `    <link rel="icon" type="${iconType}" href="${iconHref}" />
 ${manifestLine}    <!-- Google Fonts: IBM Plex Sans Arabic & Cairo -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -461,6 +502,10 @@ function main() {
 
   const library = scanContentDirectory(CONTENT_DIR, archiveTitle);
   const template = fs.readFileSync(TEMPLATE_PATH, "utf8");
+  const customLogo = loadCustomLogo(config.logo);
+  const brandLogoHtml = getBrandLogoHtml(customLogo, archiveTitle);
+  const iconHref = customLogo ? customLogo.fileName : "icon.svg";
+  const iconType = customLogo ? customLogo.mime : "image/svg+xml";
   const totalLessons = library.topics.reduce((acc, t) => acc + t.lessons.length, 0);
 
   console.log(`\n✓ تم بناء الأرشيف: ${archiveTitle}`);
@@ -478,7 +523,8 @@ function main() {
 
     const webHtml = renderTemplate(template, {
       "{{ARCHIVE_TITLE}}": escapeHtml(archiveTitle),
-      "{{HEAD_ASSETS}}": getCdnTailwindHead(true),
+      "{{BRAND_LOGO_HTML}}": brandLogoHtml,
+      "{{HEAD_ASSETS}}": getCdnTailwindHead(true, iconHref, iconType),
       "{{GOOGLE_AUTH_HTML}}": getGoogleAuthHtml(),
       "{{BUILD_DATA_SCRIPTS}}":
         `    <script>window.__APP_CONFIG__ = ${safeJsonForScript(webConfig)};</script>\n` +
@@ -495,12 +541,16 @@ function main() {
       display: "standalone",
       background_color: "#f8f9f7",
       theme_color: "#047857",
-      icons: [{ src: "icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any maskable" }]
+      icons: [{ src: iconHref, sizes: "any", type: iconType, purpose: "any maskable" }]
     };
 
     fs.writeFileSync(path.join(DIST_WEB, "index.html"), webHtml, "utf8");
     fs.writeFileSync(path.join(DIST_WEB, "manifest.json"), JSON.stringify(manifest, null, 2), "utf8");
-    fs.writeFileSync(path.join(DIST_WEB, "icon.svg"), getIconSvg(), "utf8");
+    if (customLogo) {
+      fs.writeFileSync(path.join(DIST_WEB, customLogo.fileName), customLogo.buffer);
+    } else {
+      fs.writeFileSync(path.join(DIST_WEB, "icon.svg"), getIconSvg(), "utf8");
+    }
     console.log(`  - نسخة الموقع جاهزة في: dist/web/index.html`);
   }
 
@@ -516,11 +566,12 @@ function main() {
 
     const compiledOfflineCss = tryBuildOfflineTailwindCss(path.join(DIST_APK, "tailwind.css"));
     const apkHead = compiledOfflineCss
-      ? `    <link rel="icon" type="image/svg+xml" href="icon.svg" />\n    <link rel="stylesheet" href="tailwind.css" />`
-      : getCdnTailwindHead(false);
+      ? `    <link rel="icon" type="${iconType}" href="${iconHref}" />\n    <link rel="stylesheet" href="tailwind.css" />`
+      : getCdnTailwindHead(false, iconHref, iconType);
 
     const apkHtml = renderTemplate(template, {
       "{{ARCHIVE_TITLE}}": escapeHtml(archiveTitle),
+      "{{BRAND_LOGO_HTML}}": brandLogoHtml,
       "{{HEAD_ASSETS}}": apkHead,
       "{{GOOGLE_AUTH_HTML}}": "",
       "{{BUILD_DATA_SCRIPTS}}":
@@ -530,7 +581,11 @@ function main() {
     });
 
     fs.writeFileSync(path.join(DIST_APK, "index.html"), apkHtml, "utf8");
-    fs.writeFileSync(path.join(DIST_APK, "icon.svg"), getIconSvg(), "utf8");
+    if (customLogo) {
+      fs.writeFileSync(path.join(DIST_APK, customLogo.fileName), customLogo.buffer);
+    } else {
+      fs.writeFileSync(path.join(DIST_APK, "icon.svg"), getIconSvg(), "utf8");
+    }
 
     const capConfig = {
       appId,
